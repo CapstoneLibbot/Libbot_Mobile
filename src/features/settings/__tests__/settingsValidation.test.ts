@@ -44,16 +44,15 @@ describe("settingsValidation", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("returns defaults matching schema", () => {
+  it("returns empty URL fallbacks when env is unset and valid timeout defaults", () => {
     const defaults = getDefaultSettings();
-    const parsed = appSettingsSchema.safeParse(defaults);
-    expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      expect(parsed.data.kioskIdleSeconds).toBeGreaterThanOrEqual(5);
-      expect(parsed.data.voiceModalInactivitySeconds).toBeGreaterThanOrEqual(5);
-      expect(parsed.data.voiceResponseTimeoutSeconds).toBeGreaterThanOrEqual(5);
-      expect(parsed.data.feedbackIdleSeconds).toBeGreaterThanOrEqual(5);
-    }
+    expect(defaults.apiBaseUrl).toBe("");
+    expect(defaults.signalRUrl).toBe("");
+    expect(defaults.voiceWsUrl).toBe("");
+    expect(defaults.kioskIdleSeconds).toBeGreaterThanOrEqual(5);
+    expect(defaults.voiceModalInactivitySeconds).toBeGreaterThanOrEqual(5);
+    expect(defaults.voiceResponseTimeoutSeconds).toBeGreaterThanOrEqual(5);
+    expect(defaults.feedbackIdleSeconds).toBeGreaterThanOrEqual(5);
   });
 
   it("validates timeout limits and coerces string numbers", () => {

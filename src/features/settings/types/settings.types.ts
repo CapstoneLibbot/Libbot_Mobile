@@ -83,9 +83,9 @@ export interface ConnectionTestResult {
 
 export function getDefaultSettings(): AppSettings {
   return {
-    apiBaseUrl: (env.apiBaseUrl || "http://192.168.100.43:5205/api").replace(/\/+$/, ""),
-    signalRUrl: (env.signalRUrl || "http://192.168.100.43:5205/robotHub").replace(/\/+$/, ""),
-    voiceWsUrl: (env.voiceWsUrl || "ws://192.168.100.43:8000/ws/voice").replace(/\/+$/, ""),
+    apiBaseUrl: (env.apiBaseUrl || "").replace(/\/+$/, ""),
+    signalRUrl: (env.signalRUrl || "").replace(/\/+$/, ""),
+    voiceWsUrl: (env.voiceWsUrl || "").replace(/\/+$/, ""),
     voiceKioskId: env.voiceKioskId || "libot-kiosk-01",
     kioskIdleSeconds: kioskTimeoutConfig.kioskIdleSeconds ?? 60,
     voiceModalInactivitySeconds: kioskTimeoutConfig.voiceModalInactivitySeconds ?? 60,

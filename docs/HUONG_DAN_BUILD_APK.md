@@ -73,35 +73,9 @@ Chỉ cần chạy lệnh:
 ```bash
 npx expo prebuild --platform android # chỉ cần nếu clone mới chưa có android/
 npm run build:apk:local
-```
 
-*(Lệnh tự nạp `.env`, `ANDROID_HOME` và `JAVA_HOME`, sau đó build Gradle trực tiếp. Nhờ vậy các biến `EXPO_PUBLIC_*` được nhúng vào APK.)*
 
-- **Ưu điểm:**
-  - Hoàn toàn miễn phí, không giới hạn số lần build.
-  - Tận dụng cache NDK và Gradle của máy Mac nên thời gian build chỉ mất khoảng ~8-12 phút.
-  - Không phải xếp hàng chờ đợi như khi build trên server cloud của Expo.
-- **Kết quả:** File APK xuất hiện ngay tại thư mục dự án với tên dạng: `build-1790960351994.apk`.
 
----
-
-### Cách 2: Build qua EAS Cloud (Dành cho khi không muốn máy tính chạy nặng)
-Nếu bạn đang làm việc khác và không muốn quạt máy Mac quay mạnh hoặc tốn pin:
-
-```bash
-# Đăng nhập tài khoản Expo (chỉ cần làm 1 lần)
-npx eas-cli@latest login
-
-# Gửi lệnh build lên cloud của Expo
-npm run build:apk
-# Hoặc:
-npx eas-cli@latest build --platform android --profile preview
-```
-
-- **Ưu điểm:** Máy chủ của Expo sẽ thực hiện toàn bộ việc biên dịch; máy Mac của bạn hoàn toàn rảnh rỗi.
-- **Kết quả:** Sau khi cloud build xong, Terminal sẽ hiển thị đường link tải trực tiếp file APK và mã QR để quét tải về điện thoại.
-
----
 
 ## 📱 4. Cách cài đặt file APK lên điện thoại / máy tính bảng Android
 
@@ -134,15 +108,7 @@ npx eas-cli@latest build --platform android --profile preview
 
 ---
 
-## 🔍 5. Xử lý các lỗi thường gặp (Troubleshooting)
 
-| Lỗi gặp phải | Nguyên nhân | Cách khắc phục |
-| :--- | :--- | :--- |
-| **App mở lên bị trắng xóa hoặc văng ngay (Crash)** | Tồn tại thư mục `src/app/` khiến Expo Router coi đó là route tree và nạp nhầm file config/store vào navigation. | Đảm bảo code nền tảng nằm trong `src/core/`, không bao giờ đặt tên là `src/app/`. |
-| **Không tải được dữ liệu sách / bản đồ** | File `.env` đang để `localhost` hoặc điện thoại và máy tính không chung mạng Wi-Fi. | Đổi `localhost` thành IP LAN máy tính (ví dụ `192.168.1.x`) và kiểm tra backend đã bật cổng nhận kết nối LAN. |
-| **Lỗi `ERESOLVE could not resolve` khi chạy `npm ci`** | Xung đột phiên bản peer giữa React 19 và React DOM. | Dự án đã có sẵn file `.npmrc` chứa `legacy-peer-deps=true`. Đảm bảo file `.npmrc` luôn tồn tại trong thư mục gốc. |
-| **Lỗi `ANDROID_HOME not found` hoặc `Java not found`** | Chạy lệnh `eas build` rời rạc ở terminal mới mà chưa nạp đường dẫn SDK. | Dùng lệnh `npm run build:apk:local` (lệnh này đã tự nạp sẵn cả 2 biến môi trường). |
-| **Bản đồ không hiển thị** | Thiếu Google Maps API Key hoặc API Key chưa được kích hoạt Android Maps SDK trên Google Cloud Console. | Cập nhật API Key vào `.env` (`EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`) và `app.config.ts`. |
 
 
 

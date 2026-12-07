@@ -1,47 +1,47 @@
 import type {
-  XiaozhiNativeEvent,
-  XiaozhiVoiceBook,
-  XiaozhiVoiceLocation,
-} from "xiaozhi-audio";
+  VoiceBookResult,
+  VoiceLocationResult,
+  VoiceNativeEvent,
+} from "voice-audio";
 
 export type VoiceToolResult =
   {
     kind: "books";
     query: string;
     totalMatches: number;
-    books: XiaozhiVoiceBook[];
+    books: VoiceBookResult[];
   }
   | {
       kind: "locations";
       query: string;
       totalMatches: number;
-      locations: XiaozhiVoiceLocation[];
+      locations: VoiceLocationResult[];
     };
 
-function isBook(value: unknown): value is XiaozhiVoiceBook {
+function isBook(value: unknown): value is VoiceBookResult {
   return Boolean(
     value &&
     typeof value === "object" &&
-    typeof (value as XiaozhiVoiceBook).bookId === "string" &&
-    typeof (value as XiaozhiVoiceBook).title === "string" &&
-    typeof (value as XiaozhiVoiceBook).author === "string" &&
-    typeof (value as XiaozhiVoiceBook).canGuide === "boolean",
+    typeof (value as VoiceBookResult).bookId === "string" &&
+    typeof (value as VoiceBookResult).title === "string" &&
+    typeof (value as VoiceBookResult).author === "string" &&
+    typeof (value as VoiceBookResult).canGuide === "boolean",
   );
 }
 
-function isLocation(value: unknown): value is XiaozhiVoiceLocation {
+function isLocation(value: unknown): value is VoiceLocationResult {
   return Boolean(
     value &&
     typeof value === "object" &&
-    typeof (value as XiaozhiVoiceLocation).endpointId === "string" &&
-    typeof (value as XiaozhiVoiceLocation).name === "string" &&
-    typeof (value as XiaozhiVoiceLocation).canGuide === "boolean",
+    typeof (value as VoiceLocationResult).endpointId === "string" &&
+    typeof (value as VoiceLocationResult).name === "string" &&
+    typeof (value as VoiceLocationResult).canGuide === "boolean",
   );
 }
 
 /** Converts an untrusted native bridge event into display-safe card data. */
 export function toVoiceToolResult(
-  event: XiaozhiNativeEvent,
+  event: VoiceNativeEvent,
 ): VoiceToolResult | null {
   const totalMatches =
     typeof event.totalMatches === "number" && event.totalMatches >= 0

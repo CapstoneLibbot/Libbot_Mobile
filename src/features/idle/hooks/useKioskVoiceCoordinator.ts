@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { warmupVoiceAudio } from "voice-audio";
 import { type WakeWordPhase } from "../domain/wakeWordState";
 import {
   computeKioskVoiceStatusLabel,
@@ -30,13 +31,16 @@ export interface UseKioskVoiceCoordinatorReturn {
   statusLabel: string;
   openManualVoice: () => void;
   closeVoice: () => void;
+  cancelVoiceForNavigation: () => void;
+  resumeWakeWordForFocus: () => void;
+  waitForMicRelease: () => Promise<void>;
   handleWakeWordDetected: (keyword: string) => void;
 }
 
 /**
  * Coordinator điều phối vòng đời âm thanh giữa:
- * 1. Vosk (nhận diện offline "Hey LiBot" ở màn hình Idle)
- * 2. Xiaozhi (hội thoại trực tiếp với Google Speech / Google TTS)
+ * 1. openWakeWord (nhận diện offline "Hey Bot" ở màn hình Idle)
+ * 2. Voice Agent (hội thoại trực tiếp với Google Speech / Google TTS)
  *
  * Đảm bảo tính loại trừ lẫn nhau (Mutual Exclusion):
  * Tại một thời điểm, chỉ một engine duy nhất được phép chiếm dụng Microphone.
@@ -49,6 +53,10 @@ export function useKioskVoiceCoordinator({
   const [state, setState] = useState<KioskVoiceCoordinatorState>(
     INITIAL_KIOSK_VOICE_STATE,
   );
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -60,12 +68,13 @@ export function useKioskVoiceCoordinator({
   }, []);
 
   useEffect(() => {
+    void warmupVoiceAudio().catch(() => {});
     return () => {
       clearSettleTimer();
     };
   }, [clearSettleTimer]);
 
-  // Khi phát hiện từ khóa "Hey LiBot"
+  // Khi phát hiện từ khóa "Hey Bot"
   const handleWakeWordDetected = useCallback(() => {
     clearSettleTimer();
     onRecordInteraction();
@@ -81,10 +90,14 @@ export function useKioskVoiceCoordinator({
 
   // Khi modal đóng (người dùng bấm X / backdrop hoặc timeout 60s)
   const closeVoice = useCallback(() => {
+    const current = stateRef.current;
+    if (!current.isVoiceModalOpen) {
+      return;
+    }
     clearSettleTimer();
     onRecordInteraction();
 
-    // 1. Đóng modal ngay lập tức và giữ cờ Vosk khóa để bước vào settling buffer
+    // 1. Đóng modal ngay lập tức và giữ cờ WakeWord khóa để bước vào settling buffer
     setState((curr) =>
       kioskVoiceStateTransitions.voiceClosedStartSettling(curr),
     );
@@ -95,6 +108,22 @@ export function useKioskVoiceCoordinator({
       setState((curr) => kioskVoiceStateTransitions.settlingCompleted(curr));
     }, settleDelayMs);
   }, [clearSettleTimer, onRecordInteraction, settleDelayMs]);
+
+  // Khi điều hướng sang màn khác: đóng modal và giữ WakeWord tắt để tránh re-arm giữa lúc unmount
+  const cancelVoiceForNavigation = useCallback(() => {
+    clearSettleTimer();
+    setState((curr) =>
+      curr.isVoiceModalOpen || curr.isWakeWordPermitted
+        ? kioskVoiceStateTransitions.voiceClosedImmediately(curr)
+        : curr,
+    );
+  }, [clearSettleTimer]);
+
+  // Khi quay lại màn Idle (vd: router.back() từ Settings): cho phép WakeWord lắng nghe lại
+  const resumeWakeWordForFocus = useCallback(() => {
+    clearSettleTimer();
+    setState((curr) => kioskVoiceStateTransitions.wakeWordResumedOnFocus(curr));
+  }, [clearSettleTimer]);
 
   // Wake Word chỉ được phép lắng nghe khi isWakeWordPermitted === true
   const wakeWord = useWakeWord({
@@ -117,6 +146,9 @@ export function useKioskVoiceCoordinator({
     statusLabel,
     openManualVoice,
     closeVoice,
+    cancelVoiceForNavigation,
+    resumeWakeWordForFocus,
+    waitForMicRelease: wakeWord.waitForMicRelease,
     handleWakeWordDetected,
   };
 }

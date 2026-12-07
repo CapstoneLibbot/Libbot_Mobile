@@ -95,7 +95,7 @@ export const connectionTestService = {
   },
 
   /**
-   * Kiểm tra kết nối Xiaozhi WebSocket Server
+   * Kiểm tra kết nối Voice Agent WebSocket Server
    */
   async testWebSocketConnection(wsUrl: string): Promise<ConnectionTestResult> {
     const trimmed = wsUrl.trim().replace(/\/+$/, "");
@@ -103,7 +103,7 @@ export const connectionTestService = {
       return {
         isTesting: false,
         success: false,
-        message: "Chưa nhập Xiaozhi WS URL.",
+        message: "Chưa nhập Voice Agent WS URL.",
         testedAt: new Date().toLocaleTimeString(),
       };
     }
@@ -155,9 +155,52 @@ export const connectionTestService = {
         return;
       }
 
+      let openFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
       ws.onopen = () => {
+        try {
+          ws.send(
+            JSON.stringify({
+              type: "hello",
+              version: 3,
+              transport: "websocket",
+              audio_params: {
+                format: "pcm",
+                sample_rate: 16000,
+                channels: 1,
+                frame_duration: 60,
+              },
+            }),
+          );
+        } catch {
+          // ignore
+        }
+
+        openFallbackTimer = setTimeout(() => {
+          if (!isSettled) {
+            isSettled = true;
+            clearTimeout(timeoutId);
+            const latencyMs = Date.now() - startTime;
+            try {
+              ws.close();
+            } catch {
+              // ignore
+            }
+            resolve({
+              isTesting: false,
+              success: true,
+              latencyMs,
+              message: `WebSocket kết nối thành công (${latencyMs}ms)`,
+              testedAt: new Date().toLocaleTimeString(),
+            });
+          }
+        }, 800);
+      };
+
+      ws.onmessage = (event) => {
         if (!isSettled) {
           isSettled = true;
+          if (openFallbackTimer) clearTimeout(openFallbackTimer);
           clearTimeout(timeoutId);
           const latencyMs = Date.now() - startTime;
           try {
@@ -165,11 +208,36 @@ export const connectionTestService = {
           } catch {
             // ignore
           }
+          let detail = "WebSocket hoạt động tốt";
+          try {
+            const data = JSON.parse(event.data as string);
+            if (data.type === "hello") {
+              detail = "Voice Agent AI sẵn sàng";
+            }
+          } catch {
+            // ignore
+          }
           resolve({
             isTesting: false,
             success: true,
             latencyMs,
-            message: `WebSocket hoạt động tốt (${latencyMs}ms)`,
+            message: `${detail} (${latencyMs}ms)`,
+            testedAt: new Date().toLocaleTimeString(),
+          });
+        }
+      };
+
+      ws.onclose = (event) => {
+        if (!isSettled) {
+          isSettled = true;
+          if (openFallbackTimer) clearTimeout(openFallbackTimer);
+          clearTimeout(timeoutId);
+          const latencyMs = Date.now() - startTime;
+          resolve({
+            isTesting: false,
+            success: false,
+            latencyMs,
+            message: `WebSocket bị đóng bởi máy chủ (code: ${event.code})`,
             testedAt: new Date().toLocaleTimeString(),
           });
         }
@@ -178,6 +246,7 @@ export const connectionTestService = {
       ws.onerror = () => {
         if (!isSettled) {
           isSettled = true;
+          if (openFallbackTimer) clearTimeout(openFallbackTimer);
           clearTimeout(timeoutId);
           const latencyMs = Date.now() - startTime;
           try {

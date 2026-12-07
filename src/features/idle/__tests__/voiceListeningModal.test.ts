@@ -5,8 +5,13 @@ import {
   DEFAULT_LIBOT_GREETING,
   type InsetsLike,
 } from "../utils/voiceModalLayout";
-import { type VoiceToolResult } from "../hooks/useXiaozhiVoiceSession";
-import { getVoiceSessionCopy } from "../domain/voiceSessionState";
+import { type VoiceToolResult } from "../hooks/useVoiceAgentSession";
+import {
+  getVoiceSessionCopy,
+  isAnimatedWaveformPhase,
+  isRenderableAssistantSegment,
+  resolvePhaseAfterTtsFinished,
+} from "../domain/voiceSessionState";
 
 describe("VoiceListeningModal UI/UX Specifications Contract", () => {
   const zeroInsets: InsetsLike = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -109,6 +114,22 @@ describe("VoiceListeningModal UI/UX Specifications Contract", () => {
     it("provides the default LiBot greeting when conversation history is empty", () => {
       expect(DEFAULT_LIBOT_GREETING).toContain("Xin chào! Thư viện mở cửa");
       expect(DEFAULT_LIBOT_GREETING).toContain("tìm sách hoặc khu vực");
+    });
+
+    it("filters non-renderable tts markers and resolves phase cleanly after tts_finished", () => {
+      expect(isRenderableAssistantSegment("none")).toBe(false);
+      expect(isRenderableAssistantSegment("  None  ")).toBe(false);
+      expect(isRenderableAssistantSegment("")).toBe(false);
+      expect(isRenderableAssistantSegment("Tôi tìm thấy 1 sách")).toBe(true);
+
+      expect(resolvePhaseAfterTtsFinished({ isConnected: true })).toBe("listening");
+      expect(resolvePhaseAfterTtsFinished({ isConnected: false })).toBe("connecting");
+
+      expect(isAnimatedWaveformPhase("listening", false)).toBe(true);
+      expect(isAnimatedWaveformPhase("speaking", false)).toBe(true);
+      expect(isAnimatedWaveformPhase("speaking", true)).toBe(false);
+      expect(isAnimatedWaveformPhase("thinking", false)).toBe(false);
+      expect(isAnimatedWaveformPhase("connecting", false)).toBe(false);
     });
   });
 

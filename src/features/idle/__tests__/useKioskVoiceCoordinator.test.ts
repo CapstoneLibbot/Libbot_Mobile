@@ -53,6 +53,53 @@ describe("Kiosk Voice Coordinator State Transitions & Architecture", () => {
       expect(restoredState.isVoiceModalOpen).toBe(false);
       expect(restoredState.isWakeWordPermitted).toBe(true);
     });
+
+    it("keeps voiceClosedStartSettling idempotent and clears immediately on navigation", () => {
+      const alreadySettling: KioskVoiceCoordinatorState = {
+        isVoiceModalOpen: false,
+        voiceActivation: "manual",
+        isWakeWordPermitted: false,
+      };
+      expect(kioskVoiceStateTransitions.voiceClosedStartSettling(alreadySettling)).toBe(
+        alreadySettling,
+      );
+
+      const activeState: KioskVoiceCoordinatorState = {
+        isVoiceModalOpen: true,
+        voiceActivation: "wake",
+        isWakeWordPermitted: false,
+      };
+      expect(kioskVoiceStateTransitions.voiceClosedImmediately(activeState)).toEqual({
+        isVoiceModalOpen: false,
+        voiceActivation: "wake",
+        isWakeWordPermitted: false,
+      });
+    });
+
+    it("re-enables wake word on focus return after navigation-off when modal is closed", () => {
+      const disabledAfterNavigation =
+        kioskVoiceStateTransitions.voiceClosedImmediately(INITIAL_KIOSK_VOICE_STATE);
+      expect(disabledAfterNavigation.isWakeWordPermitted).toBe(false);
+
+      const resumed =
+        kioskVoiceStateTransitions.wakeWordResumedOnFocus(disabledAfterNavigation);
+      expect(resumed).toEqual({
+        isVoiceModalOpen: false,
+        voiceActivation: "manual",
+        isWakeWordPermitted: true,
+      });
+
+      // Idempotent if already permitted or if voice modal is open
+      expect(kioskVoiceStateTransitions.wakeWordResumedOnFocus(resumed)).toBe(resumed);
+      const modalOpenState: KioskVoiceCoordinatorState = {
+        isVoiceModalOpen: true,
+        voiceActivation: "wake",
+        isWakeWordPermitted: false,
+      };
+      expect(kioskVoiceStateTransitions.wakeWordResumedOnFocus(modalOpenState)).toBe(
+        modalOpenState,
+      );
+    });
   });
 
   describe("Status Label Policy (computeKioskVoiceStatusLabel)", () => {

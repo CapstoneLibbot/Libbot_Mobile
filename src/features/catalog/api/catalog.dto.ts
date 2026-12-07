@@ -1,5 +1,5 @@
 /**
- * Backend DTOs corresponding to /api/book-guidance endpoints and /api/book-categories.
+ * Backend DTOs corresponding to /api/book-guidance endpoints and /api/books/categories.
  */
 
 export interface BookSearchItemDto {
@@ -7,7 +7,7 @@ export interface BookSearchItemDto {
   isbn: string;
   title: string;
   author: string;
-  classification?: string | null;
+  category?: string | null;
   /** Legacy field tolerated for older mocked responses; the backend no longer emits it. */
   actions?: string[];
   availableCopies: number;
@@ -60,7 +60,7 @@ export interface BookGuidanceDetailDto {
   author: string;
   publisher?: string | null;
   publicationYear?: number | null;
-  classification?: string | null;
+  category?: string | null;
   actions?: string[];
   image?: string | null;
   description?: string | null;

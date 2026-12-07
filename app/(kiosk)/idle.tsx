@@ -18,7 +18,13 @@ export default function IdleRoute(): React.ReactElement {
       }}
       onGuidanceStarted={(guidance) => {
         setActiveGuidanceSession(guidance);
-        router.replace(`/(kiosk)/guidance/map?jobId=${encodeURIComponent(guidance.jobId)}`);
+        const params = new URLSearchParams({
+          jobId: guidance.jobId,
+          endpointId: guidance.destinationId,
+          guidanceKind: guidance.guidanceKind,
+          query: guidance.destinationName,
+        });
+        router.replace(`/(kiosk)/guidance/map?${params.toString()}` as any);
       }}
     />
   );

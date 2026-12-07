@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  GuidanceAnnouncementRegistry,
   guidanceAnnouncerTransitions,
   GUIDANCE_SPEECH_TEXTS,
   INITIAL_GUIDANCE_ANNOUNCER_STATE,
@@ -90,6 +91,32 @@ describe("Guidance Announcer State Transitions & Machine Contract", () => {
     it("resets back to INITIAL_GUIDANCE_ANNOUNCER_STATE", () => {
       const result = guidanceAnnouncerTransitions.reset();
       expect(result).toEqual(INITIAL_GUIDANCE_ANNOUNCER_STATE);
+    });
+  });
+
+  describe("GuidanceAnnouncementRegistry (Job-scoped Deduplication)", () => {
+    it("allows start announcement only once per jobId even across remounts, until cleared", () => {
+      const registry = new GuidanceAnnouncementRegistry();
+      expect(registry.hasAnnouncedStart("job-1")).toBe(false);
+      expect(registry.markStartAnnounced("job-1")).toBe(true);
+      expect(registry.hasAnnouncedStart("job-1")).toBe(true);
+      // Simulated remount for same jobId must not repeat speech
+      expect(registry.markStartAnnounced("job-1")).toBe(false);
+
+      // Different jobId speaks cleanly
+      expect(registry.markStartAnnounced("job-2")).toBe(true);
+
+      // Terminal announcement also deduplicates per jobId
+      expect(registry.markTerminalAnnounced("job-1")).toBe(true);
+      expect(registry.markTerminalAnnounced("job-1")).toBe(false);
+
+      registry.clearJob("job-1");
+      expect(registry.hasAnnouncedStart("job-1")).toBe(false);
+      expect(registry.markStartAnnounced("job-1")).toBe(true);
+
+      registry.resetAll();
+      expect(registry.hasAnnouncedStart("job-1")).toBe(false);
+      expect(registry.hasAnnouncedStart("job-2")).toBe(false);
     });
   });
 });

@@ -98,6 +98,15 @@ export function useGuidanceExecutionTracking({
   const completionPosted = useRef(false);
   const feedbackNavigated = useRef(false);
   const lastPollAtRef = useRef(0);
+  const announcerRef = useRef(announcer);
+  const onGoToFeedbackRef = useRef(onGoToFeedback);
+  const onErrorMessageRef = useRef(onErrorMessage);
+
+  useEffect(() => {
+    announcerRef.current = announcer;
+    onGoToFeedbackRef.current = onGoToFeedback;
+    onErrorMessageRef.current = onErrorMessage;
+  }, [announcer, onGoToFeedback, onErrorMessage]);
 
   const guidanceKind = activeSession?.guidanceKind;
   const postCompletion = useCallback(
@@ -133,8 +142,8 @@ export function useGuidanceExecutionTracking({
         if (!fromRealtime) {
           void postCompletion(activeSession.jobId, true);
         }
-        announcer.announceArrival(() => {
-          onGoToFeedback(activeSession.jobId);
+        announcerRef.current.announceArrival(() => {
+          onGoToFeedbackRef.current(activeSession.jobId);
         });
       } else if (normalized === "failed" || normalized === "cancelled") {
         if (feedbackNavigated.current) return;
@@ -147,8 +156,8 @@ export function useGuidanceExecutionTracking({
         if (!fromRealtime) {
           void postCompletion(activeSession.jobId, false, failureMessage);
         }
-        announcer.announceError(() => {
-          onGoToFeedback(activeSession.jobId);
+        announcerRef.current.announceError(() => {
+          onGoToFeedbackRef.current(activeSession.jobId);
         });
       }
     };
@@ -194,12 +203,12 @@ export function useGuidanceExecutionTracking({
             : await bookGuidanceApi.getExecution(activeSession.executionId);
         handleState(state, false);
       } catch (error: unknown) {
-        if (mounted && onErrorMessage) {
+        if (mounted && onErrorMessageRef.current) {
           const msg =
             error instanceof Error
               ? error.message
               : "Không thể kết nối với robot.";
-          onErrorMessage(msg);
+          onErrorMessageRef.current(msg);
         }
       } finally {
         pollInFlight.current = false;
@@ -218,9 +227,6 @@ export function useGuidanceExecutionTracking({
     };
   }, [
     activeSession,
-    announcer,
-    onErrorMessage,
-    onGoToFeedback,
     pollIntervalMs,
     postCompletion,
     setSession,

@@ -34,14 +34,14 @@ File APK chạy độc lập trên điện thoại, do đó **tuyệt đối kh�
    EXPO_PUBLIC_SIGNALR_URL=http://192.168.1.50:5205/robotHub
    EXPO_PUBLIC_MAP_PROVIDER=google
    EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=AIzaSy...
-   EXPO_PUBLIC_XIAOZHI_WS_URL=ws://192.168.1.50:8000/xiaozhi/v1/
+   EXPO_PUBLIC_VOICE_WS_URL=ws://192.168.1.50:8000/ws/voice
    EXPO_PUBLIC_VOICE_KIOSK_ID=libot-kiosk-01
    ```
 > ⚠️ **Lưu ý:** Điện thoại Android và máy Mac chạy backend phải kết nối **chung một mạng Wi-Fi**.
 
-Với voice, Xiaozhi cũng phải đang chạy và URL WebSocket phải dùng IP LAN của
-máy chạy Xiaozhi. Không dùng `localhost`. Hướng dẫn đầy đủ để dựng Backend,
-SQL Server và Xiaozhi nằm tại [Team setup và voice](TEAM_SETUP_VOICE.md).
+Với voice, dịch vụ **FastAPI Voice Agent** cũng phải đang chạy và URL WebSocket phải dùng IP LAN của
+máy chạy Docker. Không dùng `localhost`. Hướng dẫn đầy đủ để dựng Backend,
+SQL Server và Voice Agent nằm tại [Team setup và voice](TEAM_SETUP_VOICE.md).
 
 ### B. Kiểm tra cấu hình Google Maps
 Trong [app.config.ts](file:///Users/mac/Projects/captones/Libbot_Mobile/app.config.ts), mục `android.config.googleMaps.apiKey` phải có giá trị API Key hợp lệ (hoặc ít nhất một chuỗi placeholder không rỗng) để thư viện native `react-native-maps` không gây crash ứng dụng khi khởi động.
@@ -150,14 +150,16 @@ adb -s emulator-5554 uninstall com.yourorg.libot
 npm run android
 
 
-xiaozhi 
+voice-agent
 
-cd Libbot_Mobile/docker/xiaozhi
-./render-config.sh
-
+cd Libbot_Mobile/docker/voice-agent
 docker compose --env-file .env -f docker-compose.yaml up -d --build
 
 
-
+adb reverse tcp:8081 tcp:8081
+npx expo start --dev-client --localhost
 
 killall node 2>/dev/null || true
+
+
+python3 scripts/mock_robot.py --step

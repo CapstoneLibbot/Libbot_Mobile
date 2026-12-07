@@ -5,7 +5,7 @@ const urlSchema = z.string().url("Phải là một URL hợp lệ");
 export interface AppEnv {
   apiBaseUrl?: string;
   signalRUrl?: string;
-  xiaozhiWsUrl?: string;
+  voiceWsUrl?: string;
   voiceKioskId?: string;
   adminPin: string;
   isMock: boolean;
@@ -24,17 +24,17 @@ function validateWebSocketUrl(rawUrl?: string): string | undefined {
     parsed = new URL(trimmed);
   } catch {
     throw new Error(
-      `Định dạng Xiaozhi WebSocket không hợp lệ: "${rawUrl}". URL phải bắt đầu bằng ws:// hoặc wss://.`,
+      `Định dạng Voice WebSocket không hợp lệ: "${rawUrl}". URL phải bắt đầu bằng ws:// hoặc wss://.`,
     );
   }
   if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
     throw new Error(
-      `Định dạng Xiaozhi WebSocket không hợp lệ: "${rawUrl}". URL phải bắt đầu bằng ws:// hoặc wss://.`,
+      `Định dạng Voice WebSocket không hợp lệ: "${rawUrl}". URL phải bắt đầu bằng ws:// hoặc wss://.`,
     );
   }
   if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
     throw new Error(
-      "Xiaozhi WebSocket trên Android phải dùng địa chỉ LAN, không dùng localhost.",
+      "Voice WebSocket trên Android phải dùng địa chỉ LAN, không dùng localhost.",
     );
   }
   return trimmed;
@@ -71,7 +71,7 @@ export function parseEnv(
   const isProduction = rawEnv.NODE_ENV === "production";
   const rawApiBaseUrl = rawEnv.EXPO_PUBLIC_API_BASE_URL;
   const rawSignalRUrl = rawEnv.EXPO_PUBLIC_SIGNALR_URL;
-  const xiaozhiWsUrl = validateWebSocketUrl(rawEnv.EXPO_PUBLIC_XIAOZHI_WS_URL);
+  const voiceWsUrl = validateWebSocketUrl(rawEnv.EXPO_PUBLIC_VOICE_WS_URL);
   const voiceKioskId = rawEnv.EXPO_PUBLIC_VOICE_KIOSK_ID?.trim() || undefined;
   const adminPin = rawEnv.EXPO_PUBLIC_ADMIN_PIN?.trim() || "1234";
 
@@ -89,7 +89,7 @@ export function parseEnv(
     return {
       apiBaseUrl,
       signalRUrl,
-      xiaozhiWsUrl,
+      voiceWsUrl,
       voiceKioskId,
       adminPin,
       isMock: false,
@@ -115,7 +115,7 @@ export function parseEnv(
   return {
     apiBaseUrl,
     signalRUrl,
-    xiaozhiWsUrl,
+    voiceWsUrl,
     voiceKioskId,
     adminPin,
     isMock,
@@ -131,7 +131,7 @@ export const env: AppEnv = parseEnv({
   NODE_ENV: process.env.NODE_ENV,
   EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
   EXPO_PUBLIC_SIGNALR_URL: process.env.EXPO_PUBLIC_SIGNALR_URL,
-  EXPO_PUBLIC_XIAOZHI_WS_URL: process.env.EXPO_PUBLIC_XIAOZHI_WS_URL,
+  EXPO_PUBLIC_VOICE_WS_URL: process.env.EXPO_PUBLIC_VOICE_WS_URL,
   EXPO_PUBLIC_VOICE_KIOSK_ID: process.env.EXPO_PUBLIC_VOICE_KIOSK_ID,
   EXPO_PUBLIC_ADMIN_PIN: process.env.EXPO_PUBLIC_ADMIN_PIN,
 });

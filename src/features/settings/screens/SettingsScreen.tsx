@@ -215,25 +215,25 @@ export function SettingsScreen({ onBack }: SettingsScreenProps): React.ReactElem
           testState={fieldTestStates.signalRUrl}
         />
 
-        {/* Card 3: Xiaozhi WebSocket URL */}
+        {/* Card 3: Voice Agent WebSocket URL */}
         <SettingFieldCard
-          label="Xiaozhi Audio WebSocket URL"
-          description="Địa chỉ server AI Voice trợ lý ảo (bắt đầu bằng ws:// hoặc wss://)."
-          placeholder="ws://192.168.1.100:8000/xiaozhi/v1/"
-          value={formValues.xiaozhiWsUrl}
-          error={errors.xiaozhiWsUrl}
+          label="Voice Agent WebSocket URL"
+          description="Địa chỉ server FastAPI Voice Agent trợ lý ảo (bắt đầu bằng ws:// hoặc wss://)."
+          placeholder="ws://192.168.1.100:8000/ws/voice"
+          value={formValues.voiceWsUrl}
+          error={errors.voiceWsUrl}
           keyboardType="url"
           icon={<Bot size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("xiaozhiWsUrl", text)}
-          onClear={() => handleChange("xiaozhiWsUrl", "")}
-          onTest={() => void handleTestField("xiaozhiWsUrl")}
-          testState={fieldTestStates.xiaozhiWsUrl}
+          onChangeText={(text) => handleChange("voiceWsUrl", text)}
+          onClear={() => handleChange("voiceWsUrl", "")}
+          onTest={() => void handleTestField("voiceWsUrl")}
+          testState={fieldTestStates.voiceWsUrl}
         />
 
         {/* Card 4: Voice Kiosk ID */}
         <SettingFieldCard
           label="Voice Kiosk ID (Mã định danh Kiosk)"
-          description="Mã định danh của kiosk gửi lên Xiaozhi server để kết nối phiên thoại."
+          description="Mã định danh của kiosk gửi lên Voice Agent server để kết nối phiên thoại."
           placeholder="libot-kiosk-01"
           value={formValues.voiceKioskId}
           error={errors.voiceKioskId}

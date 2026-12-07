@@ -16,7 +16,7 @@ type VoiceSessionCopy = {
   description: string;
 };
 
-/** The only presentation mapping for a live Xiaozhi conversation. */
+/** The only presentation mapping for a live Voice Agent conversation. */
 export const VOICE_SESSION_COPY: Record<VoiceSessionPhase, VoiceSessionCopy> = {
   idle: {
     title: "Đang chuẩn bị",
@@ -58,4 +58,22 @@ export function getVoiceSessionCopy(
 ): VoiceSessionCopy {
   const copy = VOICE_SESSION_COPY[phase];
   return error ? { ...copy, description: error } : copy;
+}
+
+export function isRenderableAssistantSegment(rawText?: string | null): boolean {
+  const trimmed = rawText?.trim();
+  return Boolean(trimmed && trimmed.toLowerCase() !== "none");
+}
+
+export function resolvePhaseAfterTtsFinished(params: {
+  isConnected: boolean;
+}): VoiceSessionPhase {
+  return params.isConnected ? "listening" : "connecting";
+}
+
+export function isAnimatedWaveformPhase(
+  phase: VoiceSessionPhase,
+  isMuted: boolean,
+): boolean {
+  return !isMuted && (phase === "listening" || phase === "speaking");
 }

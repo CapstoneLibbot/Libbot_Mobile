@@ -8,12 +8,12 @@ import {
   FieldTestState,
 } from "../types/settings.types";
 
-export type TestableField = "apiBaseUrl" | "signalRUrl" | "xiaozhiWsUrl";
+export type TestableField = "apiBaseUrl" | "signalRUrl" | "voiceWsUrl";
 
 export interface SettingsFormValues {
   apiBaseUrl: string;
   signalRUrl: string;
-  xiaozhiWsUrl: string;
+  voiceWsUrl: string;
   voiceKioskId: string;
   kioskIdleSeconds: string;
   voiceModalInactivitySeconds: string;
@@ -24,7 +24,7 @@ export interface SettingsFormValues {
 export interface SettingsFormErrors {
   apiBaseUrl?: string;
   signalRUrl?: string;
-  xiaozhiWsUrl?: string;
+  voiceWsUrl?: string;
   voiceKioskId?: string;
   kioskIdleSeconds?: string;
   voiceModalInactivitySeconds?: string;
@@ -36,7 +36,7 @@ function toFormValues(settings: AppSettings): SettingsFormValues {
   return {
     apiBaseUrl: settings.apiBaseUrl,
     signalRUrl: settings.signalRUrl,
-    xiaozhiWsUrl: settings.xiaozhiWsUrl,
+    voiceWsUrl: settings.voiceWsUrl,
     voiceKioskId: settings.voiceKioskId,
     kioskIdleSeconds: String(settings.kioskIdleSeconds ?? 60),
     voiceModalInactivitySeconds: String(settings.voiceModalInactivitySeconds ?? 60),
@@ -48,7 +48,7 @@ function toFormValues(settings: AppSettings): SettingsFormValues {
 const initialFieldTestStates: Record<TestableField, FieldTestState> = {
   apiBaseUrl: { status: "idle" },
   signalRUrl: { status: "idle" },
-  xiaozhiWsUrl: { status: "idle" },
+  voiceWsUrl: { status: "idle" },
 };
 
 export function useSettingsViewModel() {
@@ -92,7 +92,7 @@ export function useSettingsViewModel() {
   }, []);
 
   /**
-   * Kiểm tra kết nối độc lập cho từng trường cấu hình (REST API, SignalR, Xiaozhi WS)
+   * Kiểm tra kết nối độc lập cho từng trường cấu hình (REST API, SignalR, Voice WS)
    */
   const handleTestField = useCallback(
     async (field: TestableField) => {
@@ -110,7 +110,7 @@ export function useSettingsViewModel() {
       } else if (field === "signalRUrl") {
         result = await connectionTestService.testSignalRConnection(formValues.signalRUrl);
       } else {
-        result = await connectionTestService.testWebSocketConnection(formValues.xiaozhiWsUrl);
+        result = await connectionTestService.testWebSocketConnection(formValues.voiceWsUrl);
       }
 
       setFieldTestStates((prev) => ({
@@ -123,7 +123,7 @@ export function useSettingsViewModel() {
         },
       }));
     },
-    [formValues.apiBaseUrl, formValues.signalRUrl, formValues.xiaozhiWsUrl],
+    [formValues.apiBaseUrl, formValues.signalRUrl, formValues.voiceWsUrl],
   );
 
   const handleTestConnection = useCallback(async () => {

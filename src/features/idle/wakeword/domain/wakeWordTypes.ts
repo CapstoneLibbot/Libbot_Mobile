@@ -17,4 +17,5 @@ export interface UseWakeWordReturn {
   error: string | null;
   phase: WakeWordPhase;
   score: number;
+  waitForMicRelease: () => Promise<void>;
 }

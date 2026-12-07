@@ -33,7 +33,7 @@ describe("useSettingsStore", () => {
     const customSettings: AppSettings = {
       apiBaseUrl: "http://10.0.0.99:5205/api",
       signalRUrl: "http://10.0.0.99:5205/robotHub",
-      xiaozhiWsUrl: "ws://10.0.0.99:8000/xiaozhi/v1",
+      voiceWsUrl: "ws://10.0.0.99:8000/ws/voice",
       voiceKioskId: "kiosk-custom-99",
       kioskIdleSeconds: 90,
       voiceModalInactivitySeconds: 45,
@@ -55,7 +55,7 @@ describe("useSettingsStore", () => {
     const legacySettings = {
       apiBaseUrl: "http://10.0.0.99:5205/api",
       signalRUrl: "http://10.0.0.99:5205/robotHub",
-      xiaozhiWsUrl: "ws://10.0.0.99:8000/xiaozhi/v1",
+      voiceWsUrl: "ws://10.0.0.99:8000/ws/voice",
       voiceKioskId: "kiosk-custom-99",
     };
 
@@ -82,7 +82,7 @@ describe("useSettingsStore", () => {
     const updatedSettings: AppSettings = {
       apiBaseUrl: "http://192.168.1.200:5205/api",
       signalRUrl: "http://192.168.1.200:5205/robotHub",
-      xiaozhiWsUrl: "ws://192.168.1.200:8000/xiaozhi/v1",
+      voiceWsUrl: "ws://192.168.1.200:8000/ws/voice",
       voiceKioskId: "libot-updated",
       kioskIdleSeconds: 120,
       voiceModalInactivitySeconds: 50,

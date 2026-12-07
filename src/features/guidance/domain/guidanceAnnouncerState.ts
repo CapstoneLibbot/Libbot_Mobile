@@ -74,3 +74,54 @@ export const guidanceAnnouncerTransitions = {
     return INITIAL_GUIDANCE_ANNOUNCER_STATE;
   },
 };
+
+export interface GuidanceAnnouncementRecord {
+  started: boolean;
+  terminal: boolean;
+}
+
+/**
+ * Job-scoped announcement guard so a guidance session never repeats its start
+ * or terminal speech even if GuidanceScreen remounts during navigation.
+ */
+export class GuidanceAnnouncementRegistry {
+  private records = new Map<string, GuidanceAnnouncementRecord>();
+
+  hasAnnouncedStart(jobId?: string | null): boolean {
+    if (!jobId) return false;
+    return Boolean(this.records.get(jobId)?.started);
+  }
+
+  markStartAnnounced(jobId?: string | null): boolean {
+    if (!jobId) return false;
+    const existing = this.records.get(jobId);
+    if (existing?.started) return false;
+    this.records.set(jobId, {
+      started: true,
+      terminal: existing?.terminal ?? false,
+    });
+    return true;
+  }
+
+  markTerminalAnnounced(jobId?: string | null): boolean {
+    if (!jobId) return false;
+    const existing = this.records.get(jobId);
+    if (existing?.terminal) return false;
+    this.records.set(jobId, {
+      started: existing?.started ?? false,
+      terminal: true,
+    });
+    return true;
+  }
+
+  clearJob(jobId?: string | null): void {
+    if (!jobId) return;
+    this.records.delete(jobId);
+  }
+
+  resetAll(): void {
+    this.records.clear();
+  }
+}
+
+export const guidanceAnnouncementRegistry = new GuidanceAnnouncementRegistry();

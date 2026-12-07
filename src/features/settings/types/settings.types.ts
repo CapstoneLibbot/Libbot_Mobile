@@ -21,13 +21,13 @@ export const appSettingsSchema = z.object({
       "SignalR URL phải bắt đầu bằng http:// hoặc https://",
     )
     .transform((val) => val.replace(/\/+$/, "")),
-  xiaozhiWsUrl: z
+  voiceWsUrl: z
     .string()
     .trim()
-    .min(1, "Vui lòng nhập Xiaozhi WebSocket URL")
+    .min(1, "Vui lòng nhập Voice Agent WebSocket URL")
     .refine(
       (val) => /^wss?:\/\//i.test(val),
-      "Xiaozhi URL phải bắt đầu bằng ws:// hoặc wss://",
+      "Voice Agent URL phải bắt đầu bằng ws:// hoặc wss://",
     )
     .transform((val) => val.replace(/\/+$/, "")),
   voiceKioskId: z
@@ -85,7 +85,7 @@ export function getDefaultSettings(): AppSettings {
   return {
     apiBaseUrl: (env.apiBaseUrl || "http://192.168.100.43:5205/api").replace(/\/+$/, ""),
     signalRUrl: (env.signalRUrl || "http://192.168.100.43:5205/robotHub").replace(/\/+$/, ""),
-    xiaozhiWsUrl: (env.xiaozhiWsUrl || "ws://192.168.100.43:8000/xiaozhi/v1/").replace(/\/+$/, ""),
+    voiceWsUrl: (env.voiceWsUrl || "ws://192.168.100.43:8000/ws/voice").replace(/\/+$/, ""),
     voiceKioskId: env.voiceKioskId || "libot-kiosk-01",
     kioskIdleSeconds: kioskTimeoutConfig.kioskIdleSeconds ?? 60,
     voiceModalInactivitySeconds: kioskTimeoutConfig.voiceModalInactivitySeconds ?? 60,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { guidanceAnnouncementRegistry } from "@/features/guidance/domain/guidanceAnnouncerState";
 import { useKioskStore } from "../kioskStore";
 
 describe("Kiosk Zustand Store (src/core/state)", () => {
@@ -37,6 +38,7 @@ describe("Kiosk Zustand Store (src/core/state)", () => {
     const store = useKioskStore.getState();
     store.setActiveJobId("job-to-clear");
     store.setSelectedFacilityId("fac-reading-1");
+    guidanceAnnouncementRegistry.markStartAnnounced("job-to-clear");
     const oldSessionId = store.kioskSessionId;
 
     store.resetKioskSession();
@@ -44,6 +46,7 @@ describe("Kiosk Zustand Store (src/core/state)", () => {
 
     expect(resetState.activeJobId).toBeNull();
     expect(resetState.selectedFacilityId).toBeNull();
+    expect(guidanceAnnouncementRegistry.hasAnnouncedStart("job-to-clear")).toBe(false);
     expect(resetState.kioskSessionId).not.toBe(oldSessionId);
     expect(resetState.kioskSessionId).toMatch(/^kiosk-/);
   });

@@ -51,7 +51,211 @@ export interface GazeboMap2DProps {
   testID?: string;
 }
 
-export function GazeboMap2D({
+interface StaticMapLayerProps {
+  map: GazeboMapMetadata;
+  occupancyPaths: { unknown: string; occupied: string };
+  zoneOverlays: {
+    zone: GuidanceMapZone;
+    corners: { x: number; y: number }[];
+    color: string;
+    label: string;
+    labelWidth: number;
+    labelX: number;
+    labelY: number;
+  }[];
+  endpointMarkers: {
+    endpoint: GuidanceMapEndpoint;
+    pixel: { x: number; y: number };
+  }[];
+  targetPixel: { x: number; y: number } | null;
+  hasDestination: boolean;
+}
+
+const StaticMapLayer = React.memo(function StaticMapLayer({
+  map,
+  occupancyPaths,
+  zoneOverlays,
+  endpointMarkers,
+  targetPixel,
+  hasDestination,
+}: StaticMapLayerProps): React.ReactElement {
+  const verticalGridLines = useMemo(
+    () => Array.from({ length: Math.ceil(map.imageWidth / 10) + 1 }, (_, index) => index * 10),
+    [map.imageWidth],
+  );
+  const horizontalGridLines = useMemo(
+    () => Array.from({ length: Math.ceil(map.imageHeight / 10) + 1 }, (_, index) => index * 10),
+    [map.imageHeight],
+  );
+
+  return (
+    <>
+      <Rect x={0} y={0} width={map.imageWidth} height={map.imageHeight} fill="#f1f5f9" />
+      {map.cells ? (
+        <>
+          {occupancyPaths.unknown && <Path d={occupancyPaths.unknown} fill="#94a3b8" />}
+          {occupancyPaths.occupied && <Path d={occupancyPaths.occupied} fill="#334155" />}
+        </>
+      ) : (
+        map.obstacles.map((obstacle, index) => (
+          <Rect
+            key={`occupied-${index}`}
+            x={obstacle.pixelX}
+            y={obstacle.pixelY}
+            width={obstacle.pixelWidth}
+            height={obstacle.pixelHeight}
+            fill="#334155"
+          />
+        ))
+      )}
+      {verticalGridLines.map((xPos, index) => (
+        <Line
+          key={`grid-v-${index}`}
+          x1={xPos}
+          y1={0}
+          x2={xPos}
+          y2={map.imageHeight}
+          stroke="#94a3b8"
+          strokeOpacity={0.2}
+          strokeWidth={0.16}
+        />
+      ))}
+      {horizontalGridLines.map((yPos, index) => (
+        <Line
+          key={`grid-h-${index}`}
+          x1={0}
+          y1={yPos}
+          x2={map.imageWidth}
+          y2={yPos}
+          stroke="#94a3b8"
+          strokeOpacity={0.2}
+          strokeWidth={0.16}
+        />
+      ))}
+      <Rect
+        x={0.15}
+        y={0.15}
+        width={map.imageWidth - 0.3}
+        height={map.imageHeight - 0.3}
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={0.3}
+      />
+
+      {zoneOverlays.map(({ zone, corners, color, label, labelWidth, labelX, labelY }) => {
+        const boundedLabelX = Math.max(1, Math.min(labelX, map.imageWidth - labelWidth - 1));
+        const boundedLabelY = Math.max(1, Math.min(labelY, map.imageHeight - 4.7));
+        return (
+          <G key={`map-zone-${zone.id}`}>
+            <Polygon
+              points={corners.map((point) => `${point.x},${point.y}`).join(" ")}
+              fill={color}
+              fillOpacity={0.2}
+              stroke={color}
+              strokeWidth={0.35}
+            />
+            <Rect
+              x={boundedLabelX}
+              y={boundedLabelY}
+              width={labelWidth}
+              height={3.7}
+              rx={0.9}
+              fill="#ffffff"
+              fillOpacity={0.92}
+              stroke={color}
+              strokeWidth={0.22}
+            />
+            <SvgText
+              x={boundedLabelX + 1}
+              y={boundedLabelY + 2.5}
+              fill="#334155"
+              fontSize={1.75}
+              fontWeight="700"
+            >
+              {label}
+            </SvgText>
+          </G>
+        );
+      })}
+
+      {endpointMarkers.map(({ endpoint, pixel }) => {
+        const endpointColor =
+          endpoint.endpointType === "CHARGER"
+            ? "#f97316"
+            : endpoint.endpointType === "PARK"
+              ? "#8b5cf6"
+              : "#047857";
+        const endpointTint =
+          endpoint.endpointType === "CHARGER"
+            ? "#fff7ed"
+            : endpoint.endpointType === "PARK"
+              ? "#f5f3ff"
+              : "#ecfdf5";
+        return (
+          <G key={`library-endpoint-${endpoint.id}`}>
+            <Circle cx={pixel.x} cy={pixel.y} r={2.3} fill={endpointColor} fillOpacity={0.16} />
+            <Circle cx={pixel.x} cy={pixel.y} r={1.1} fill={endpointTint} stroke={endpointColor} strokeWidth={0.55} />
+          </G>
+        );
+      })}
+
+      {targetPixel && hasDestination && (
+        <G>
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={3.7} fill="#f97316" fillOpacity={0.16} />
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={1.65} fill="#fff7ed" stroke="#ea580c" strokeWidth={0.65} />
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={0.55} fill="#ea580c" />
+        </G>
+      )}
+    </>
+  );
+});
+
+const DynamicRobotLayer = React.memo(function DynamicRobotLayer({
+  routePointCount,
+  routeString,
+  robotPixel,
+  robotYaw,
+}: {
+  routePointCount: number;
+  routeString: string;
+  robotPixel: { x: number; y: number } | null;
+  robotYaw: number | null;
+}): React.ReactElement {
+  return (
+    <>
+      {routePointCount > 1 && (
+        <>
+          <Polyline
+            points={routeString}
+            fill="none"
+            stroke="#1d4ed8"
+            strokeOpacity={0.18}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <Polyline
+            points={routeString}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth={0.85}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {robotPixel && robotYaw != null && (
+        <G transform={`translate(${robotPixel.x} ${robotPixel.y}) rotate(${(-robotYaw * 180) / Math.PI})`}>
+          <Circle r={3.7} fill="#0ea5e9" fillOpacity={0.16} />
+          <Circle r={1.9} fill="#f0f9ff" stroke="#0284c7" strokeWidth={0.7} />
+          <Polygon points="2.3,0 -1.25,-1.25 -1.25,1.25" fill="#0284c7" />
+        </G>
+      )}
+    </>
+  );
+});
+
+function GazeboMap2DComponent({
   robot,
   robotConnected = false,
   runtimeLabel,
@@ -74,35 +278,59 @@ export function GazeboMap2D({
   testID = "gazebo-map-2d",
 }: GazeboMap2DProps): React.ReactElement {
   const map = mapMetadata ?? EMPTY_MAP;
-  const displayRotation = rotationAngle !== undefined
-    ? rotationAngle
-    : autoRotate
-      ? inferHorizontalRotationAngle(map.imageWidth, map.imageHeight, map.cells)
-      : 0;
-  const displayBounds = getRotatedMapBounds(
-    map.imageWidth,
-    map.imageHeight,
-    displayRotation,
+  const displayRotation = useMemo(
+    () =>
+      rotationAngle !== undefined
+        ? rotationAngle
+        : autoRotate
+          ? inferHorizontalRotationAngle(map.imageWidth, map.imageHeight, map.cells)
+          : 0,
+    [rotationAngle, autoRotate, map.imageWidth, map.imageHeight, map.cells],
   );
-  const displayTransform = displayRotation
-    ? `translate(${displayBounds.width / 2} ${displayBounds.height / 2}) rotate(${(displayRotation * 180) / Math.PI}) translate(${-map.imageWidth / 2} ${-map.imageHeight / 2})`
-    : undefined;
-  const robotPixel = robot ? worldToGazeboPixel(robot, map) : null;
-  const targetPixel = destination ? worldToGazeboPixel(destination, map) : null;
-  const displayTargetPixel = targetPixel
-    ? rotateMapPixel(
-        targetPixel,
-        map.imageWidth,
-        map.imageHeight,
-        displayRotation,
-        displayBounds,
-      )
-    : null;
+  const displayBounds = useMemo(
+    () => getRotatedMapBounds(map.imageWidth, map.imageHeight, displayRotation),
+    [map.imageWidth, map.imageHeight, displayRotation],
+  );
+  const displayTransform = useMemo(
+    () =>
+      displayRotation
+        ? `translate(${displayBounds.width / 2} ${displayBounds.height / 2}) rotate(${(displayRotation * 180) / Math.PI}) translate(${-map.imageWidth / 2} ${-map.imageHeight / 2})`
+        : undefined,
+    [displayRotation, displayBounds.width, displayBounds.height, map.imageWidth, map.imageHeight],
+  );
+  const robotX = robot?.x;
+  const robotY = robot?.y;
+  const robotPixel = useMemo(
+    () => (robotX != null && robotY != null ? worldToGazeboPixel({ x: robotX, y: robotY }, map) : null),
+    [robotX, robotY, map],
+  );
+  const destX = destination?.x;
+  const destY = destination?.y;
+  const targetPixel = useMemo(
+    () => (destX != null && destY != null ? worldToGazeboPixel({ x: destX, y: destY }, map) : null),
+    [destX, destY, map],
+  );
+  const displayTargetPixel = useMemo(
+    () =>
+      targetPixel
+        ? rotateMapPixel(
+            targetPixel,
+            map.imageWidth,
+            map.imageHeight,
+            displayRotation,
+            displayBounds,
+          )
+        : null,
+    [targetPixel, map.imageWidth, map.imageHeight, displayRotation, displayBounds],
+  );
   const routePoints = useMemo(
     () => (path ?? []).filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y)).map((point) => worldToGazeboPixel(point, map)),
     [path, map],
   );
-  const routeString = routePoints.map((point) => `${point.x},${point.y}`).join(" ");
+  const routeString = useMemo(
+    () => routePoints.map((point) => `${point.x},${point.y}`).join(" "),
+    [routePoints],
+  );
   const occupancyPaths = useMemo(() => getOccupancyPaths(map), [map]);
   const endpointMarkers = useMemo(
     () => mapEndpoints
@@ -160,12 +388,12 @@ export function GazeboMap2D({
     : (displayTargetPixel?.x ?? 0) + 2;
   const labelY = Math.max(1, (displayTargetPixel?.y ?? 0) - 6);
 
+  // Exclude live robot pose so viewBox stays rock-steady and occupancy grid isn't rescanned on telemetry ticks.
   const contentBox = useMemo<ContentBoundingBox>(() => {
     if (!cropToContent || !mapMetadata) {
       return { x: 0, y: 0, width: displayBounds.width, height: displayBounds.height };
     }
     const extraPixels: { x: number; y: number }[] = [];
-    if (robotPixel) extraPixels.push(robotPixel);
     if (targetPixel) extraPixels.push(targetPixel);
     for (const ep of endpointMarkers) {
       extraPixels.push(ep.pixel);
@@ -188,7 +416,6 @@ export function GazeboMap2D({
     displayBounds,
     map.cells,
     map.obstacles,
-    robotPixel,
     targetPixel,
     endpointMarkers,
   ]);
@@ -265,107 +492,20 @@ export function GazeboMap2D({
       >
         <Rect x={viewBoxX} y={viewBoxY} width={viewBoxW} height={viewBoxH} fill="#f1f5f9" />
         <G transform={displayTransform}>
-        <Rect x={0} y={0} width={map.imageWidth} height={map.imageHeight} fill="#f1f5f9" />
-        {map.cells
-          ? <>
-            {occupancyPaths.unknown && <Path d={occupancyPaths.unknown} fill="#94a3b8" />}
-            {occupancyPaths.occupied && <Path d={occupancyPaths.occupied} fill="#334155" />}
-          </>
-          : map.obstacles.map((obstacle, index) => (
-          <Rect
-            key={`occupied-${index}`}
-            x={obstacle.pixelX}
-            y={obstacle.pixelY}
-            width={obstacle.pixelWidth}
-            height={obstacle.pixelHeight}
-            fill="#334155"
+          <StaticMapLayer
+            map={map}
+            occupancyPaths={occupancyPaths}
+            zoneOverlays={zoneOverlays}
+            endpointMarkers={endpointMarkers}
+            targetPixel={targetPixel}
+            hasDestination={Boolean(destination)}
           />
-          ))}
-        {Array.from({ length: Math.ceil(map.imageWidth / 10) + 1 }, (_, index) => (
-          <Line key={`grid-v-${index}`} x1={index * 10} y1={0} x2={index * 10} y2={map.imageHeight} stroke="#94a3b8" strokeOpacity={0.2} strokeWidth={0.16} />
-        ))}
-        {Array.from({ length: Math.ceil(map.imageHeight / 10) + 1 }, (_, index) => (
-          <Line key={`grid-h-${index}`} x1={0} y1={index * 10} x2={map.imageWidth} y2={index * 10} stroke="#94a3b8" strokeOpacity={0.2} strokeWidth={0.16} />
-        ))}
-        <Rect x={0.15} y={0.15} width={map.imageWidth - 0.3} height={map.imageHeight - 0.3} fill="none" stroke="#cbd5e1" strokeWidth={0.3} />
-
-        {zoneOverlays.map(({ zone, corners, color, label, labelWidth, labelX, labelY }) => {
-          const boundedLabelX = Math.max(1, Math.min(labelX, map.imageWidth - labelWidth - 1));
-          const boundedLabelY = Math.max(1, Math.min(labelY, map.imageHeight - 4.7));
-          return (
-            <G key={`map-zone-${zone.id}`}>
-              <Polygon
-                points={corners.map((point) => `${point.x},${point.y}`).join(" ")}
-                fill={color}
-                fillOpacity={0.2}
-                stroke={color}
-                strokeWidth={0.35}
-              />
-              <Rect
-                x={boundedLabelX}
-                y={boundedLabelY}
-                width={labelWidth}
-                height={3.7}
-                rx={0.9}
-                fill="#ffffff"
-                fillOpacity={0.92}
-                stroke={color}
-                strokeWidth={0.22}
-              />
-              <SvgText
-                x={boundedLabelX + 1}
-                y={boundedLabelY + 2.5}
-                fill="#334155"
-                fontSize={1.75}
-                fontWeight="700"
-              >
-                {label}
-              </SvgText>
-            </G>
-          );
-        })}
-
-        {routePoints.length > 1 && (
-          <>
-            <Polyline points={routeString} fill="none" stroke="#1d4ed8" strokeOpacity={0.18} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
-            <Polyline points={routeString} fill="none" stroke="#2563eb" strokeWidth={0.85} strokeLinejoin="round" strokeLinecap="round" />
-          </>
-        )}
-
-        {endpointMarkers.map(({ endpoint, pixel }) => {
-          const endpointColor = endpoint.endpointType === "CHARGER"
-            ? "#f97316"
-            : endpoint.endpointType === "PARK"
-              ? "#8b5cf6"
-              : "#047857";
-          const endpointTint = endpoint.endpointType === "CHARGER"
-            ? "#fff7ed"
-            : endpoint.endpointType === "PARK"
-              ? "#f5f3ff"
-              : "#ecfdf5";
-          return (
-            <G key={`library-endpoint-${endpoint.id}`}>
-              <Circle cx={pixel.x} cy={pixel.y} r={2.3} fill={endpointColor} fillOpacity={0.16} />
-              <Circle cx={pixel.x} cy={pixel.y} r={1.1} fill={endpointTint} stroke={endpointColor} strokeWidth={0.55} />
-            </G>
-          );
-        })}
-
-        {targetPixel && destination && (
-          <G>
-            <Circle cx={targetPixel.x} cy={targetPixel.y} r={3.7} fill="#f97316" fillOpacity={0.16} />
-            <Circle cx={targetPixel.x} cy={targetPixel.y} r={1.65} fill="#fff7ed" stroke="#ea580c" strokeWidth={0.65} />
-            <Circle cx={targetPixel.x} cy={targetPixel.y} r={0.55} fill="#ea580c" />
-          </G>
-        )}
-
-        {robotPixel && robot && (
-          <G transform={`translate(${robotPixel.x} ${robotPixel.y}) rotate(${(-robot.yaw * 180) / Math.PI})`}>
-            <Circle r={3.7} fill="#0ea5e9" fillOpacity={0.16} />
-            <Circle r={1.9} fill="#f0f9ff" stroke="#0284c7" strokeWidth={0.7} />
-            <Polygon points="2.3,0 -1.25,-1.25 -1.25,1.25" fill="#0284c7" />
-          </G>
-        )}
+          <DynamicRobotLayer
+            routePointCount={routePoints.length}
+            routeString={routeString}
+            robotPixel={robotPixel}
+            robotYaw={robot?.yaw ?? null}
+          />
         </G>
 
         {endpointMarkers.map(({ endpoint, pixel }) => {
@@ -432,6 +572,8 @@ export function GazeboMap2D({
     </View>
   );
 }
+
+export const GazeboMap2D = React.memo(GazeboMap2DComponent);
 
 const styles = StyleSheet.create({
   frame: {

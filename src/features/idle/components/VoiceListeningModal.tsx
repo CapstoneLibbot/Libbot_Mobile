@@ -17,8 +17,10 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useKioskStore } from "@/core/state";
+import { appQueryClient } from "@/core/providers/QueryProvider";
+import { queryKeys, useKioskStore } from "@/core/state";
 import { kioskTimeoutConfig } from "@/core/config";
+import { bookGuidanceApi } from "@/features/guidance/api/bookGuidance.api";
 import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import { AppButton, AppText } from "@/shared/ui";
@@ -27,13 +29,16 @@ import {
   type VoiceConversationEntry,
   type VoiceGuidanceStart,
   type VoiceToolResult,
-} from "../hooks/useXiaozhiVoiceSession";
+} from "../hooks/useVoiceAgentSession";
 import { useVoiceSession } from "../hooks/useVoiceSession";
 import {
   computeVoiceModalLayout,
   DEFAULT_LIBOT_GREETING,
 } from "../utils/voiceModalLayout";
-import { getVoiceSessionCopy } from "../domain/voiceSessionState";
+import {
+  getVoiceSessionCopy,
+  isAnimatedWaveformPhase,
+} from "../domain/voiceSessionState";
 
 export {
   DEFAULT_LIBOT_GREETING,
@@ -45,10 +50,63 @@ export {
 export interface VoiceListeningModalProps {
   visible: boolean;
   activation?: "manual" | "wake";
+  waitForMicRelease?: () => Promise<void>;
   onClose: () => void;
   onSelectBook: (bookId: string) => void;
   onSelectLocation: (endpointId: string) => void;
   onGuidanceStarted: (guidance: VoiceGuidanceStart) => void;
+}
+
+const WAVEFORM_BAR_CONFIG = [
+  { heightRatio: 0.45, duration: 420, restScale: 0.35 },
+  { heightRatio: 0.72, duration: 360, restScale: 0.45 },
+  { heightRatio: 0.55, duration: 480, restScale: 0.38 },
+  { heightRatio: 1.0, duration: 390, restScale: 0.5 },
+  { heightRatio: 0.55, duration: 450, restScale: 0.38 },
+  { heightRatio: 0.72, duration: 370, restScale: 0.45 },
+  { heightRatio: 0.45, duration: 430, restScale: 0.35 },
+] as const;
+
+function WaveformBars({
+  scales,
+  maxBarHeight,
+  barColor,
+  onPressInterrupt,
+  canInterrupt,
+}: {
+  scales: Animated.Value[];
+  maxBarHeight: number;
+  barColor: string;
+  onPressInterrupt?: () => void;
+  canInterrupt?: boolean;
+}): React.ReactElement {
+  return (
+    <Pressable
+      onPress={onPressInterrupt}
+      disabled={!canInterrupt}
+      style={({ pressed }) => [
+        styles.waveBarsRow,
+        canInterrupt && pressed && { opacity: 0.72, transform: [{ scale: 0.96 }] },
+      ]}
+      accessibilityRole={canInterrupt ? "button" : undefined}
+      accessibilityLabel={canInterrupt ? "Chạm vào sóng âm để ngắt lời và nói tiếp" : undefined}
+      hitSlop={10}
+    >
+      {WAVEFORM_BAR_CONFIG.map((cfg, index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.waveBar,
+            {
+              height: Math.round(maxBarHeight * cfg.heightRatio),
+              backgroundColor: barColor,
+              transform: [{ scaleY: scales[index] }],
+            },
+          ]}
+        />
+      ))}
+    </Pressable>
+  );
 }
 
 function ToolResultCards({
@@ -206,11 +264,11 @@ function VoiceListeningModalInner({
   onSelectBook,
   onSelectLocation,
   onGuidanceStarted,
+  waitForMicRelease,
   activation = "manual",
 }: Omit<VoiceListeningModalProps, "visible">): React.ReactElement {
   const recordInteraction = useKioskStore((state) => state.recordInteraction);
   const setVoiceActive = useKioskStore((state) => state.setVoiceActive);
-  const lastInteractionAt = useKioskStore((state) => state.lastInteractionAt);
   const { width, height, insets } = useResponsiveLayout();
   const {
     status,
@@ -222,16 +280,34 @@ function VoiceListeningModalInner({
     voiceActivitySequence,
     guidanceStart,
     isMuted,
+    micLevel,
+    thinkingDetail,
+    speechHint,
     toggleMute,
+    interruptSpeaking,
   } =
-    useVoiceSession();
+    useVoiceSession({ waitForMicRelease });
   const conversationRef = useRef<ScrollView>(null);
-  const statusCopy = isMuted
+  const baseStatusCopy = isMuted
     ? {
       title: "Đã tạm dừng nghe",
       description: "Bấm nút để tiếp tục nói.",
     }
     : getVoiceSessionCopy(status, error);
+  const statusCopy =
+    !isMuted && status === "listening" && speechHint
+      ? { ...baseStatusCopy, description: speechHint }
+      : !isMuted && status === "thinking" && thinkingDetail
+        ? { ...baseStatusCopy, description: thinkingDetail }
+        : !isMuted && status === "speaking"
+          ? { ...baseStatusCopy, description: "Chạm vào sóng âm để ngắt lời và hỏi tiếp" }
+          : baseStatusCopy;
+
+  const handleInterruptSpeaking = useCallback(() => {
+    if (status !== "speaking") return;
+    recordInteraction();
+    void interruptSpeaking();
+  }, [interruptSpeaking, recordInteraction, status]);
 
   const isTogglingMuteRef = useRef(false);
   const handleToggleMute = useCallback(() => {
@@ -247,6 +323,8 @@ function VoiceListeningModalInner({
 
   // Responsive layout dimensions
   const layout = computeVoiceModalLayout(width, height, insets);
+  const maxBarHeight = layout.isNarrowHeight ? 34 : 52;
+  const isWaveAnimating = isAnimatedWaveformPhase(status, isMuted);
 
   // Expansion state: always false initially on fresh mount
   const [isExpanded, setIsExpanded] = useState(false);
@@ -255,14 +333,10 @@ function VoiceListeningModalInner({
   // JS-driven Animated property, so this animation must never use native driver.
   const [expandProgress] = useState(() => new Animated.Value(0));
 
-  // Waveform bars (symmetric 7-bar audio visualizer matching anh1/anh2)
-  const [bar1] = useState(() => new Animated.Value(10));
-  const [bar2] = useState(() => new Animated.Value(22));
-  const [bar3] = useState(() => new Animated.Value(14));
-  const [bar4] = useState(() => new Animated.Value(36));
-  const [bar5] = useState(() => new Animated.Value(14));
-  const [bar6] = useState(() => new Animated.Value(22));
-  const [bar7] = useState(() => new Animated.Value(10));
+  // Waveform bar scaleY values driven purely on native UI thread (useNativeDriver: true)
+  const [waveScales] = useState(() =>
+    WAVEFORM_BAR_CONFIG.map((cfg) => new Animated.Value(cfg.restScale)),
+  );
   const closeInFlightRef = useRef(false);
   const guidanceHandledJobRef = useRef<string | null>(null);
 
@@ -296,12 +370,22 @@ function VoiceListeningModalInner({
     if (guidanceHandledJobRef.current === guidanceStart.jobId) return;
     guidanceHandledJobRef.current = guidanceStart.jobId;
     const sessionToStart = guidanceStart;
+    // Prefetch endpoint and map metadata while closing the voice session so GuidanceScreen renders smoothly.
+    void appQueryClient.prefetchQuery({
+      queryKey: queryKeys.endpoints.detail(sessionToStart.destinationId),
+      queryFn: () => bookGuidanceApi.getEndpoint(sessionToStart.destinationId),
+      staleTime: 5 * 60_000,
+    });
+    void appQueryClient.prefetchQuery({
+      queryKey: queryKeys.maps.latest(),
+      queryFn: () => bookGuidanceApi.getLatestRobotMap(),
+      staleTime: 5 * 60_000,
+    });
     setVoiceActive(false);
     void stop().finally(() => {
-      onClose();
       onGuidanceStarted(sessionToStart);
     });
-  }, [guidanceStart, onClose, onGuidanceStarted, setVoiceActive, stop]);
+  }, [guidanceStart, onGuidanceStarted, setVoiceActive, stop]);
 
   const handleExpand = useCallback(() => {
     recordInteraction();
@@ -329,21 +413,37 @@ function VoiceListeningModalInner({
   }, [expandProgress, recordInteraction]);
 
   // A shared kiosk must not leave an abandoned reader's conversation on
-  // screen. Native `speech_started` resets this timer before Google Speech
-  // Recognizer can publish a transcript, so a reader is never closed out
-  // while saying a short answer such as "đồng ý".
+  // screen. Reads lastInteractionAt from store imperatively to avoid re-renders.
   useEffect(() => {
     if (status !== "listening" || isMuted) return;
-    const timer = setTimeout(() => {
-      if (__DEV__) {
-        console.log(
-          `[VoiceListeningModal] Inactivity timeout (${kioskTimeoutConfig.voiceModalInactivitySeconds}s) reached without voice activity. Auto-closing modal.`,
-        );
-      }
-      handleClose();
-    }, kioskTimeoutConfig.voiceModalInactivityMs);
-    return () => clearTimeout(timer);
-  }, [handleClose, isMuted, lastInteractionAt, status, voiceActivitySequence]);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextCheck = () => {
+      const lastAt = useKioskStore.getState().lastInteractionAt;
+      const elapsed = Math.max(0, Date.now() - lastAt);
+      const remaining = Math.max(
+        500,
+        kioskTimeoutConfig.voiceModalInactivityMs - elapsed,
+      );
+      timer = setTimeout(() => {
+        const currentElapsed =
+          Date.now() - useKioskStore.getState().lastInteractionAt;
+        if (currentElapsed >= kioskTimeoutConfig.voiceModalInactivityMs) {
+          if (__DEV__) {
+            console.log(
+              `[VoiceListeningModal] Inactivity timeout (${kioskTimeoutConfig.voiceModalInactivitySeconds}s) reached without voice activity. Auto-closing modal.`,
+            );
+          }
+          void handleClose();
+        } else {
+          scheduleNextCheck();
+        }
+      }, remaining);
+    };
+    scheduleNextCheck();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [handleClose, isMuted, status, voiceActivitySequence]);
 
   // Session lifecycle
   useEffect(() => {
@@ -357,74 +457,69 @@ function VoiceListeningModalInner({
     };
   }, [activation, recordInteraction, setVoiceActive, start, stop]);
 
-  // Waveform animation
+  // Waveform animation:
+  // - listening (unmuted): driven in real time by Android SpeechRecognizer RMS micLevel
+  // - thinking (unmuted): gentle slow shimmer pulse so user sees AI is processing
+  // - speaking (unmuted): smooth continuous loop while TTS plays
   useEffect(() => {
-    if (isMuted) {
-      bar1.setValue(8);
-      bar2.setValue(12);
-      bar3.setValue(10);
-      bar4.setValue(16);
-      bar5.setValue(10);
-      bar6.setValue(12);
-      bar7.setValue(8);
+    if (status === "listening" && !isMuted) {
+      return;
+    }
+    if (!isWaveAnimating && status !== "thinking") {
+      WAVEFORM_BAR_CONFIG.forEach((cfg, index) => {
+        waveScales[index].setValue(cfg.restScale);
+      });
       return;
     }
 
-    const animateBar = (
-      val: Animated.Value,
-      min: number,
-      max: number,
-      duration: number,
-    ) =>
+    const isThinkingPhase = status === "thinking" && !isMuted;
+    const loops = WAVEFORM_BAR_CONFIG.map((cfg, index) =>
       Animated.loop(
         Animated.sequence([
-          Animated.timing(val, {
-            toValue: max,
-            duration,
+          Animated.timing(waveScales[index], {
+            toValue: isThinkingPhase ? 0.58 : 1,
+            duration: isThinkingPhase ? 520 + index * 90 : cfg.duration,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
-          Animated.timing(val, {
-            toValue: min,
-            duration,
+          Animated.timing(waveScales[index], {
+            toValue: isThinkingPhase ? 0.24 : 0.25,
+            duration: isThinkingPhase ? 520 + index * 90 : cfg.duration,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
         ]),
-      );
-
-    const maxBar = layout.isNarrowHeight ? 34 : 52;
-    const loops = [
-      animateBar(bar1, 8, maxBar * 0.45, 420),
-      animateBar(bar2, 12, maxBar * 0.72, 360),
-      animateBar(bar3, 10, maxBar * 0.55, 480),
-      animateBar(bar4, 16, maxBar, 390),
-      animateBar(bar5, 10, maxBar * 0.55, 450),
-      animateBar(bar6, 12, maxBar * 0.72, 370),
-      animateBar(bar7, 8, maxBar * 0.45, 430),
-    ];
+      ),
+    );
     loops.forEach((loop) => loop.start());
 
     return () => {
       loops.forEach((loop) => loop.stop());
     };
-  }, [
-    bar1,
-    bar2,
-    bar3,
-    bar4,
-    bar5,
-    bar6,
-    bar7,
-    isMuted,
-    layout.isNarrowHeight,
-  ]);
+  }, [isMuted, isWaveAnimating, status, waveScales]);
+
+  useEffect(() => {
+    if (status !== "listening" || isMuted) return;
+    const weights = [0.6, 1.0, 0.78, 0.94, 0.55];
+    const animations = WAVEFORM_BAR_CONFIG.map((_, index) => {
+      const target = 0.22 + 0.78 * Math.min(1, micLevel * (weights[index] ?? 0.8));
+      return Animated.timing(waveScales[index], {
+        toValue: target,
+        duration: 55,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      });
+    });
+    Animated.parallel(animations).start();
+  }, [isMuted, micLevel, status, waveScales]);
 
   const barColor = isMuted
     ? colors.subtext
     : error
       ? colors.danger
-      : colors.primary;
+      : status === "thinking"
+        ? colors.warning
+        : colors.primary;
 
   // Conversations to display (with initial greeting if conversation array is empty)
   const displayConversation: VoiceConversationEntry[] =
@@ -516,50 +611,13 @@ function VoiceListeningModalInner({
 
               {/* Voice Content */}
               <View style={styles.liveContent}>
-                <View style={styles.waveBarsRow}>
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar1, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar2, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar3, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar4, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar5, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar6, backgroundColor: barColor },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.waveBar,
-                      { height: bar7, backgroundColor: barColor },
-                    ]}
-                  />
-                </View>
+                <WaveformBars
+                  scales={waveScales}
+                  maxBarHeight={maxBarHeight}
+                  barColor={barColor}
+                  canInterrupt={status === "speaking" && !isMuted}
+                  onPressInterrupt={handleInterruptSpeaking}
+                />
 
                 <AppText
                   variant={layout.isNarrowHeight ? "subtitle" : "heading"}
@@ -845,50 +903,13 @@ function VoiceListeningModalInner({
 
           {/* Voice Waveform and Status */}
           <View style={styles.liveContent}>
-            <View style={styles.waveBarsRow}>
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar1, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar2, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar3, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar4, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar5, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar6, backgroundColor: barColor },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.waveBar,
-                  { height: bar7, backgroundColor: barColor },
-                ]}
-              />
-            </View>
+            <WaveformBars
+              scales={waveScales}
+              maxBarHeight={maxBarHeight}
+              barColor={barColor}
+              canInterrupt={status === "speaking" && !isMuted}
+              onPressInterrupt={handleInterruptSpeaking}
+            />
 
             <AppText
               variant={layout.isNarrowHeight ? "subtitle" : "heading"}
@@ -1085,6 +1106,7 @@ function VoiceListeningModalInner({
 export function VoiceListeningModal({
   visible,
   activation,
+  waitForMicRelease,
   onClose,
   onSelectBook,
   onSelectLocation,
@@ -1095,6 +1117,7 @@ export function VoiceListeningModal({
     <VoiceListeningModalInner
       key="voice-modal-active"
       activation={activation}
+      waitForMicRelease={waitForMicRelease}
       onClose={onClose}
       onSelectBook={onSelectBook}
       onSelectLocation={onSelectLocation}

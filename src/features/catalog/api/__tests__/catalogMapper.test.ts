@@ -18,7 +18,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
       isbn: "9780134494166",
       title: "Clean Architecture",
       author: "Robert C. Martin",
-      classification: "Software Engineering",
+      category: "Software Engineering",
       availableCopies: 3,
       image: "https://example.com/clean-arch.jpg",
     };
@@ -35,18 +35,18 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
     expect(book.coverUrl).toBe("https://example.com/clean-arch.jpg");
   });
 
-  it("handles empty classification, fallback category, and zero copies in search item", () => {
-    const itemWithoutClassification: BookSearchItemDto = {
+  it("handles empty category, fallback category, and zero copies in search item", () => {
+    const itemWithoutCategory: BookSearchItemDto = {
       bookId: "b002-guid",
       isbn: "9781234567890",
       title: "Unknown Book",
       author: "Jane Doe",
-      classification: null,
+      category: null,
       availableCopies: 0,
       image: null,
     };
 
-    const book = mapSearchItemToBook(itemWithoutClassification);
+    const book = mapSearchItemToBook(itemWithoutCategory);
 
     expect(book.id).toBe("b002-guid");
     expect(book.category).toBe("Khác");
@@ -63,7 +63,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
           isbn: "111",
           title: "Book 1",
           author: "Author 1",
-          classification: "AI",
+          category: "AI",
           availableCopies: 1,
           image: null,
         },
@@ -72,7 +72,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
           isbn: "222",
           title: "Book 2",
           author: "Author 2",
-          classification: "Data",
+          category: "Data",
           availableCopies: 0,
           image: null,
         },
@@ -100,7 +100,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
       author: "Robert C. Martin",
       publisher: "Prentice Hall",
       publicationYear: 2008,
-      classification: "Programming",
+      category: "Programming",
       bookItems: [
         {
           id: "copy-1",
@@ -153,7 +153,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
       isbn: "978-0134494166",
       title: "Clean Architecture",
       author: "Robert C. Martin",
-      classification: "Architecture",
+      category: "Architecture",
       actions: ["VIEW_LOCATION", "START_GUIDANCE", "RATE"],
       bookItems: [
         {
@@ -198,7 +198,7 @@ describe("Catalog DTO to Domain Mapper (src/features/catalog/api/catalog.mapper.
       author: "Anonymous",
       publisher: null,
       publicationYear: null,
-      classification: null,
+      category: null,
       bookItems: [],
       actions: ["VIEW_LOCATION"],
       image: null,

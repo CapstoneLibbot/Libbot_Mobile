@@ -77,6 +77,10 @@ export function useWakeWord({
     return transitionRef.current;
   }, []);
 
+  const waitForMicRelease = useCallback(async (): Promise<void> => {
+    await transitionRef.current;
+  }, []);
+
   const stopAndSettle = useCallback(async (nextPhase: WakeWordPhase) => {
     const wasListening = isListeningRef.current;
     isListeningRef.current = false;
@@ -213,5 +217,6 @@ export function useWakeWord({
     error,
     phase,
     score,
+    waitForMicRelease,
   };
 }

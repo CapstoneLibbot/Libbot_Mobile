@@ -10,7 +10,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { useKioskStore } from "@/core/state";
-import type { VoiceGuidanceStart } from "../hooks/useXiaozhiVoiceSession";
+import type { VoiceGuidanceStart } from "../hooks/useVoiceAgentSession";
 import { useNetworkStatus } from "@/platform/network";
 import { AppText } from "@/shared/ui";
 import { useResponsiveLayout } from "@/shared/layout";
@@ -47,7 +47,7 @@ export function IdleAttractScreen({
   const isNavigatingRef = useRef(false);
 
   // Mở khóa chuyển màn hình mỗi khi quay lại màn hình Idle
-  // Voice Coordinator: điều phối nhả/nhận mic giữa Vosk và Xiaozhi có buffer an toàn
+  // Voice Coordinator: điều phối nhả/nhận mic giữa Vosk và Voice Agent có buffer an toàn
   const voice = useKioskVoiceCoordinator({
     isConnected,
     onRecordInteraction: recordInteraction,
@@ -63,11 +63,22 @@ export function IdleAttractScreen({
   // Cleanup an toàn KHI RỜI MÀN HÌNH (Un-focus / chuyển trang như sang Settings/Search):
   // Dependency [] đảm bảo cleanup chỉ chạy DUY NHẤT khi screen unmount hoặc blur sang screen khác,
   // hoàn toàn không can thiệp hay làm chậm các state transition giọng nói đang diễn ra.
+  const cancelVoiceRef = useRef(voice.cancelVoiceForNavigation);
+  useEffect(() => {
+    cancelVoiceRef.current = voice.cancelVoiceForNavigation;
+  }, [voice.cancelVoiceForNavigation]);
+
+  const resumeWakeWordRef = useRef(voice.resumeWakeWordForFocus);
+  useEffect(() => {
+    resumeWakeWordRef.current = voice.resumeWakeWordForFocus;
+  }, [voice.resumeWakeWordForFocus]);
+
   useFocusEffect(
     useCallback(() => {
       isNavigatingRef.current = false;
+      resumeWakeWordRef.current();
       return () => {
-        closeVoiceRef.current();
+        cancelVoiceRef.current();
       };
     }, []),
   );
@@ -82,7 +93,7 @@ export function IdleAttractScreen({
       isNavigatingRef.current = false;
     }, 1000);
 
-    closeVoiceRef.current();
+    cancelVoiceRef.current();
     resetKioskSession();
     recordInteraction();
     onNavigateToSearch();
@@ -98,7 +109,7 @@ export function IdleAttractScreen({
       isNavigatingRef.current = false;
     }, 1000);
 
-    closeVoiceRef.current();
+    cancelVoiceRef.current();
     resetKioskSession();
     recordInteraction();
     onNavigateToFacilities();
@@ -114,7 +125,7 @@ export function IdleAttractScreen({
       isNavigatingRef.current = false;
     }, 1000);
 
-    closeVoiceRef.current();
+    cancelVoiceRef.current();
     resetKioskSession();
     recordInteraction();
     onNavigateToSettings?.();
@@ -132,7 +143,7 @@ export function IdleAttractScreen({
 
   const handleSelectBook = useCallback(
     (bookId: string) => {
-      closeVoiceRef.current();
+      cancelVoiceRef.current();
       onNavigateToBook(bookId);
     },
     [onNavigateToBook],
@@ -140,7 +151,7 @@ export function IdleAttractScreen({
 
   const handleSelectLocation = useCallback(
     (endpointId: string) => {
-      closeVoiceRef.current();
+      cancelVoiceRef.current();
       onNavigateToLocation(endpointId);
     },
     [onNavigateToLocation],
@@ -148,7 +159,7 @@ export function IdleAttractScreen({
 
   const handleGuidanceStarted = useCallback(
     (guidance: VoiceGuidanceStart) => {
-      closeVoiceRef.current();
+      cancelVoiceRef.current();
       onGuidanceStarted(guidance);
     },
     [onGuidanceStarted],
@@ -209,6 +220,7 @@ export function IdleAttractScreen({
       <VoiceListeningModal
         visible={voice.isVoiceModalOpen}
         activation={voice.voiceActivation}
+        waitForMicRelease={voice.waitForMicRelease}
         onClose={voice.closeVoice}
         onSelectBook={handleSelectBook}
         onSelectLocation={handleSelectLocation}

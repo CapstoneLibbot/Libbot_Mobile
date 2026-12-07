@@ -7,6 +7,8 @@ export const kioskTimeoutConfigSchema = z.object({
   voiceModalInactivitySeconds: z.number().positive().default(60),
   // Voice session response timeout (seconds): max wait for AI response before alerting error
   voiceResponseTimeoutSeconds: z.number().positive().default(30),
+  // Voice speaking watchdog timeout (seconds): max time stuck in speaking without tts_progress/tts_finished
+  voiceSpeakingTimeoutSeconds: z.number().positive().default(45),
   // Feedback screen inactivity timeout (seconds): auto-skip to idle if abandoned
   feedbackIdleSeconds: z.number().positive().default(45),
   // Feedback submission success redirect delay (seconds)
@@ -19,6 +21,7 @@ export interface KioskTimeoutConfig extends RawKioskTimeoutConfig {
   kioskIdleMs: number;
   voiceModalInactivityMs: number;
   voiceResponseMs: number;
+  voiceSpeakingMs: number;
   feedbackIdleMs: number;
   feedbackSuccessDelayMs: number;
 }
@@ -40,6 +43,9 @@ export function parseKioskTimeoutConfig(
     voiceResponseTimeoutSeconds: parseNumber(
       rawEnv.EXPO_PUBLIC_VOICE_RESPONSE_TIMEOUT_SECONDS,
     ),
+    voiceSpeakingTimeoutSeconds: parseNumber(
+      rawEnv.EXPO_PUBLIC_VOICE_SPEAKING_TIMEOUT_SECONDS,
+    ),
     feedbackIdleSeconds: parseNumber(
       rawEnv.EXPO_PUBLIC_FEEDBACK_TIMEOUT_SECONDS,
     ),
@@ -58,6 +64,7 @@ export function parseKioskTimeoutConfig(
     kioskIdleMs: Math.round(data.kioskIdleSeconds * 1000),
     voiceModalInactivityMs: Math.round(data.voiceModalInactivitySeconds * 1000),
     voiceResponseMs: Math.round(data.voiceResponseTimeoutSeconds * 1000),
+    voiceSpeakingMs: Math.round(data.voiceSpeakingTimeoutSeconds * 1000),
     feedbackIdleMs: Math.round(data.feedbackIdleSeconds * 1000),
     feedbackSuccessDelayMs: Math.round(data.feedbackSuccessDelaySeconds * 1000),
   };
@@ -82,6 +89,9 @@ export function updateKioskTimeoutConfig(
     voiceResponseTimeoutSeconds:
       updates.voiceResponseTimeoutSeconds ??
       kioskTimeoutConfig.voiceResponseTimeoutSeconds,
+    voiceSpeakingTimeoutSeconds:
+      updates.voiceSpeakingTimeoutSeconds ??
+      kioskTimeoutConfig.voiceSpeakingTimeoutSeconds,
     feedbackIdleSeconds:
       updates.feedbackIdleSeconds ?? kioskTimeoutConfig.feedbackIdleSeconds,
     feedbackSuccessDelaySeconds:
@@ -99,6 +109,8 @@ export function updateKioskTimeoutConfig(
     data.voiceModalInactivitySeconds;
   kioskTimeoutConfig.voiceResponseTimeoutSeconds =
     data.voiceResponseTimeoutSeconds;
+  kioskTimeoutConfig.voiceSpeakingTimeoutSeconds =
+    data.voiceSpeakingTimeoutSeconds;
   kioskTimeoutConfig.feedbackIdleSeconds = data.feedbackIdleSeconds;
   kioskTimeoutConfig.feedbackSuccessDelaySeconds =
     data.feedbackSuccessDelaySeconds;
@@ -109,6 +121,9 @@ export function updateKioskTimeoutConfig(
   );
   kioskTimeoutConfig.voiceResponseMs = Math.round(
     data.voiceResponseTimeoutSeconds * 1000,
+  );
+  kioskTimeoutConfig.voiceSpeakingMs = Math.round(
+    data.voiceSpeakingTimeoutSeconds * 1000,
   );
   kioskTimeoutConfig.feedbackIdleMs = Math.round(
     data.feedbackIdleSeconds * 1000,

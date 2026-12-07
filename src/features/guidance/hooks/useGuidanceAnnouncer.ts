@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { speakAnnouncement, stopSpeaking as stopNativeSpeaking } from "xiaozhi-audio";
+import { speakAnnouncement, stopSpeaking as stopNativeSpeaking } from "voice-audio";
 import {
   type GuidancePhase,
   GUIDANCE_SPEECH_TEXTS,
   GUIDANCE_TRANSITION_DELAY_MS,
   type GuidanceAnnouncerState,
   INITIAL_GUIDANCE_ANNOUNCER_STATE,
+  guidanceAnnouncementRegistry,
   guidanceAnnouncerTransitions,
 } from "../domain/guidanceAnnouncerState";
 
@@ -15,6 +16,7 @@ export {
   GUIDANCE_TRANSITION_DELAY_MS,
   type GuidanceAnnouncerState,
   INITIAL_GUIDANCE_ANNOUNCER_STATE,
+  guidanceAnnouncementRegistry,
   guidanceAnnouncerTransitions,
 };
 
@@ -30,11 +32,13 @@ export function useGuidanceAnnouncer({
   transitionDelayMs = GUIDANCE_TRANSITION_DELAY_MS,
 }: UseGuidanceAnnouncerOptions = {}) {
   const normalizedJobId = activeJobId ?? null;
-  const [state, setState] = useState<GuidanceAnnouncerState>(() =>
-    normalizedJobId
-      ? guidanceAnnouncerTransitions.sessionStarted(normalizedJobId).state
-      : INITIAL_GUIDANCE_ANNOUNCER_STATE,
-  );
+  const [state, setState] = useState<GuidanceAnnouncerState>(() => {
+    if (!normalizedJobId) return INITIAL_GUIDANCE_ANNOUNCER_STATE;
+    if (guidanceAnnouncementRegistry.hasAnnouncedStart(normalizedJobId)) {
+      return { phase: "NAVIGATING", announcedJobId: normalizedJobId };
+    }
+    return guidanceAnnouncerTransitions.sessionStarted(normalizedJobId).state;
+  });
   const [prevJobId, setPrevJobId] = useState<string | null>(normalizedJobId);
   const announcedStartJobIdRef = useRef<string | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,6 +48,8 @@ export function useGuidanceAnnouncer({
     setPrevJobId(normalizedJobId);
     if (!normalizedJobId) {
       setState(guidanceAnnouncerTransitions.reset());
+    } else if (guidanceAnnouncementRegistry.hasAnnouncedStart(normalizedJobId)) {
+      setState({ phase: "NAVIGATING", announcedJobId: normalizedJobId });
     } else {
       setState((current) => guidanceAnnouncerTransitions.sessionStarted(normalizedJobId, current).state);
     }
@@ -58,7 +64,6 @@ export function useGuidanceAnnouncer({
 
   const speak = useCallback((text: string) => {
     try {
-      void stopNativeSpeaking();
       void speakAnnouncement(text);
     } catch {
       // Graceful fallback
@@ -74,7 +79,7 @@ export function useGuidanceAnnouncer({
     }
   }, [clearTimer]);
 
-  // Execute Start side-effect (speech) once per job
+  // Execute Start side-effect (speech) once per job across remounts
   useEffect(() => {
     if (!enabled || !normalizedJobId) {
       if (!normalizedJobId) {
@@ -85,6 +90,9 @@ export function useGuidanceAnnouncer({
 
     if (announcedStartJobIdRef.current !== normalizedJobId) {
       announcedStartJobIdRef.current = normalizedJobId;
+      if (!guidanceAnnouncementRegistry.markStartAnnounced(normalizedJobId)) {
+        return;
+      }
       speak(GUIDANCE_SPEECH_TEXTS.START);
 
       transitionTimerRef.current = setTimeout(() => {
@@ -106,7 +114,9 @@ export function useGuidanceAnnouncer({
       clearTimer();
       setState((current) => {
         const transition = guidanceAnnouncerTransitions.arrived(current);
-        speak(transition.speechText);
+        if (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId)) {
+          speak(transition.speechText);
+        }
         return transition.state;
       });
       transitionTimerRef.current = setTimeout(() => {
@@ -114,7 +124,7 @@ export function useGuidanceAnnouncer({
         onComplete?.();
       }, transitionDelayMs);
     },
-    [clearTimer, speak, transitionDelayMs],
+    [clearTimer, normalizedJobId, speak, transitionDelayMs],
   );
 
   const announceError = useCallback(
@@ -122,7 +132,9 @@ export function useGuidanceAnnouncer({
       clearTimer();
       setState((current) => {
         const transition = guidanceAnnouncerTransitions.failed(current);
-        speak(transition.speechText);
+        if (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId)) {
+          speak(transition.speechText);
+        }
         return transition.state;
       });
       transitionTimerRef.current = setTimeout(() => {
@@ -130,14 +142,15 @@ export function useGuidanceAnnouncer({
         onError?.();
       }, transitionDelayMs);
     },
-    [clearTimer, speak, transitionDelayMs],
+    [clearTimer, normalizedJobId, speak, transitionDelayMs],
   );
 
   const reset = useCallback(() => {
     stopSpeaking();
+    guidanceAnnouncementRegistry.clearJob(normalizedJobId);
     setState(guidanceAnnouncerTransitions.reset());
     announcedStartJobIdRef.current = null;
-  }, [stopSpeaking]);
+  }, [normalizedJobId, stopSpeaking]);
 
   useEffect(() => {
     return () => {

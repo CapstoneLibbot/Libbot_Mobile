@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { guidanceAnnouncementRegistry } from "@/features/guidance/domain/guidanceAnnouncerState";
 import type { GuidanceSession } from "@/features/guidance/types/guidance.types";
 
 export interface KioskState {
@@ -35,7 +36,8 @@ export const useKioskStore = create<KioskState>((set) => ({
   setVoiceActive: (active: boolean) =>
     set({ isVoiceActive: active, lastInteractionAt: Date.now() }),
   recordInteraction: () => set({ lastInteractionAt: Date.now() }),
-  resetKioskSession: () =>
+  resetKioskSession: () => {
+    guidanceAnnouncementRegistry.resetAll();
     set({
       kioskSessionId: generateSessionId(),
       activeJobId: null,
@@ -43,5 +45,6 @@ export const useKioskStore = create<KioskState>((set) => ({
       selectedFacilityId: null,
       isVoiceActive: false,
       lastInteractionAt: Date.now(),
-    }),
+    });
+  },
 }));

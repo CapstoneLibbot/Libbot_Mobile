@@ -6,7 +6,7 @@ import {
 /**
  * Khoảng thời gian đệm an toàn sau khi modal hội thoại đóng.
  * Giúp Android Audio HAL / AudioPolicy có đủ thời gian nhả phần cứng mic
- * và hủy SpeechRecognizer trước khi Vosk khởi động lại.
+ * và hủy SpeechRecognizer trước khi openWakeWord khởi động lại.
  */
 export const DEFAULT_VOICE_SETTLE_DELAY_MS = 400;
 
@@ -35,6 +35,18 @@ export const kioskVoiceStateTransitions = {
   }),
   voiceClosedStartSettling: (
     current: KioskVoiceCoordinatorState,
+  ): KioskVoiceCoordinatorState => {
+    if (!current.isVoiceModalOpen && !current.isWakeWordPermitted) {
+      return current;
+    }
+    return {
+      ...current,
+      isVoiceModalOpen: false,
+      isWakeWordPermitted: false,
+    };
+  },
+  voiceClosedImmediately: (
+    current: KioskVoiceCoordinatorState,
   ): KioskVoiceCoordinatorState => ({
     ...current,
     isVoiceModalOpen: false,
@@ -46,6 +58,17 @@ export const kioskVoiceStateTransitions = {
     ...current,
     isWakeWordPermitted: true,
   }),
+  wakeWordResumedOnFocus: (
+    current: KioskVoiceCoordinatorState,
+  ): KioskVoiceCoordinatorState => {
+    if (current.isVoiceModalOpen || current.isWakeWordPermitted) {
+      return current;
+    }
+    return {
+      ...current,
+      isWakeWordPermitted: true,
+    };
+  },
 };
 
 export function computeKioskVoiceStatusLabel(params: {

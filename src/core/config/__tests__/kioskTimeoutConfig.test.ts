@@ -14,6 +14,9 @@ describe("Kiosk Timeout Configuration (src/core/config/kioskTimeoutConfig)", () 
     expect(config.voiceResponseTimeoutSeconds).toBe(30);
     expect(config.voiceResponseMs).toBe(30000);
 
+    expect(config.voiceSpeakingTimeoutSeconds).toBe(45);
+    expect(config.voiceSpeakingMs).toBe(45000);
+
     expect(config.feedbackIdleSeconds).toBe(45);
     expect(config.feedbackIdleMs).toBe(45000);
 
@@ -26,6 +29,7 @@ describe("Kiosk Timeout Configuration (src/core/config/kioskTimeoutConfig)", () 
       EXPO_PUBLIC_IDLE_TIMEOUT_SECONDS: "90",
       EXPO_PUBLIC_VOICE_MODAL_TIMEOUT_SECONDS: "45",
       EXPO_PUBLIC_VOICE_RESPONSE_TIMEOUT_SECONDS: "20",
+      EXPO_PUBLIC_VOICE_SPEAKING_TIMEOUT_SECONDS: "15",
       EXPO_PUBLIC_FEEDBACK_TIMEOUT_SECONDS: "30",
       EXPO_PUBLIC_FEEDBACK_SUCCESS_DELAY_SECONDS: "2",
     });
@@ -38,6 +42,9 @@ describe("Kiosk Timeout Configuration (src/core/config/kioskTimeoutConfig)", () 
 
     expect(config.voiceResponseTimeoutSeconds).toBe(20);
     expect(config.voiceResponseMs).toBe(20000);
+
+    expect(config.voiceSpeakingTimeoutSeconds).toBe(15);
+    expect(config.voiceSpeakingMs).toBe(15000);
 
     expect(config.feedbackIdleSeconds).toBe(30);
     expect(config.feedbackIdleMs).toBe(30000);

@@ -65,11 +65,8 @@ export function GuidanceScreen({
   const session = useKioskStore((state) => state.activeGuidanceSession);
   const setSession = useKioskStore((state) => state.setActiveGuidanceSession);
   const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const [runtimeId, setRuntimeId] = useState(
-    session?.destinationId === endpointId
-      ? session.runtimeId
-      : "real",
-  );
+  const preferredRuntimeId =
+    session?.destinationId === endpointId ? session.runtimeId : "real";
   const mapRotationDeg = 0;
   const [busy, setBusy] = useState(false);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
@@ -89,19 +86,17 @@ export function GuidanceScreen({
     staleTime: 60_000,
   });
 
-  useEffect(() => {
+  const runtimeId = useMemo(() => {
     const items = runtimesQuery.data;
-    if (!items) return;
+    if (!items) return preferredRuntimeId;
     const realRuntimes = items.filter(
       (item) =>
         item.kind?.toUpperCase() === "REAL" ||
         item.id.toLowerCase() === "real",
     );
-    const selected = realRuntimes.find((item) => item.id === runtimeId);
-    if (!selected && realRuntimes.length > 0) {
-      setRuntimeId(realRuntimes[0].id);
-    }
-  }, [runtimesQuery.data, runtimeId]);
+    const selected = realRuntimes.find((item) => item.id === preferredRuntimeId);
+    return selected?.id ?? realRuntimes[0]?.id ?? preferredRuntimeId;
+  }, [preferredRuntimeId, runtimesQuery.data]);
 
   const errorMessage =
     actionErrorMessage ??
@@ -151,22 +146,26 @@ export function GuidanceScreen({
     [endpoint],
   );
   const runtimeMatchesSelection = runtime?.id === runtimeId;
+  const robotConnected = Boolean(runtimeMatchesSelection && runtime?.connected && !runtime?.stale);
   const selectedSavedRobotMap = savedRobotMap;
   const robotPose = runtimeMatchesSelection
     ? (runtime?.telemetry?.pose ?? null)
     : null;
 
   // Memoize route to avoid unnecessary recreation on every render
+  const plannedPath = runtimeMatchesSelection ? runtime?.telemetry?.plannedPath : undefined;
   const route = useMemo(
     () =>
-      runtimeMatchesSelection
-        ? (runtime?.telemetry?.plannedPath?.map((point) => ({
-          ...point,
-          yaw: 0,
-        })) ?? [])
-        : [],
-    [runtimeMatchesSelection, runtime?.telemetry?.plannedPath],
+      plannedPath?.map((point) => ({
+        ...point,
+        yaw: 0,
+      })) ?? [],
+    [plannedPath],
   );
+  const mapRuntimeLabel =
+    selectedSavedRobotMap
+      ? `MAP V${selectedSavedRobotMap.version}`
+      : "REAL";
   const runtimeReady = Boolean(
     runtimeMatchesSelection &&
     runtime?.connected &&
@@ -360,12 +359,8 @@ export function GuidanceScreen({
         <View style={styles.mapArea}>
           <GazeboMap2D
             robot={robotPose}
-            robotConnected={Boolean(runtime?.connected && !runtime.stale)}
-            runtimeLabel={
-              selectedSavedRobotMap
-                ? `MAP V${selectedSavedRobotMap.version}`
-                : "REAL"
-            }
+            robotConnected={robotConnected}
+            runtimeLabel={mapRuntimeLabel}
             destination={destination}
             destinationLabel={endpoint?.name ?? "Đích dẫn đường"}
             mapEndpoints={mapEndpoints}

@@ -22,7 +22,7 @@ describe("catalogApi and HttpCatalogRepository (src/features/catalog/api/catalog
       isbn: "9780134494166",
       title: "Clean Architecture",
       author: "Robert C. Martin",
-      classification: "Engineering",
+      category: "Engineering",
       actions: ["VIEW_LOCATION", "START_GUIDANCE", "RATE"],
       bookItems: [
         {

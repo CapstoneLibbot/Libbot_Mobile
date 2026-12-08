@@ -67,12 +67,17 @@ export interface BookGuidanceStartResponse {
 export interface BookGuidanceExecution {
   status: string;
   currentStep?: string | null;
+  stepRunId?: string | null;
   currentStepType?: string | null;
   expectedEventType?: string | null;
   allowedValues?: string[];
   error?: string | null;
   message?: string | null;
   result?: {
+    type?: string | null;
+    channel?: string | null;
+    status?: string | null;
+    message?: string | null;
     failed_step?: string | null;
     results?: {
       step?: string | null;

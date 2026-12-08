@@ -109,12 +109,31 @@ export function useGuidanceAnnouncer({
     }
   }, [normalizedJobId, enabled, speak, transitionDelayMs]);
 
+  const announceNotification = useCallback(
+    (rawMessage: string, dedupKey?: string | null) => {
+      const message = rawMessage.trim();
+      if (!message) return;
+      const key = dedupKey?.trim() || message;
+      if (normalizedJobId && !guidanceAnnouncementRegistry.markNotifySpoken(normalizedJobId, key)) {
+        return;
+      }
+      speak(message);
+    },
+    [normalizedJobId, speak],
+  );
+
   const announceArrival = useCallback(
     (onComplete?: () => void) => {
       clearTimer();
       setState((current) => {
         const transition = guidanceAnnouncerTransitions.arrived(current);
-        if (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId)) {
+        const alreadySpokeNotify = normalizedJobId
+          ? guidanceAnnouncementRegistry.hasNotifySpoken(normalizedJobId)
+          : false;
+        if (
+          !alreadySpokeNotify &&
+          (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId))
+        ) {
           speak(transition.speechText);
         }
         return transition.state;
@@ -164,11 +183,12 @@ export function useGuidanceAnnouncer({
     () => ({
       phase: state.phase,
       announcedJobId: state.announcedJobId,
+      announceNotification,
       announceArrival,
       announceError,
       stopSpeaking,
       reset,
     }),
-    [state.phase, state.announcedJobId, announceArrival, announceError, stopSpeaking, reset],
+    [state.phase, state.announcedJobId, announceNotification, announceArrival, announceError, stopSpeaking, reset],
   );
 }

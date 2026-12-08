@@ -63,10 +63,12 @@ export const jobstepPayloadSchema = z.object({
   runtimeId: z.string().optional(),
   status: z.string().optional(),
   currentStep: z.string().nullable().optional(),
+  stepRunId: z.string().nullable().optional(),
   currentStepName: z.string().nullable().optional(),
   currentStepType: z.string().nullable().optional(),
   expectedEventType: z.string().nullable().optional(),
   allowedValues: z.array(z.string()).optional(),
+  result: z.record(z.string(), z.unknown()).nullable().optional(),
   error: z.string().nullable().optional(),
   progress: z.number().min(0).max(100).optional(),
 }).passthrough().refine(

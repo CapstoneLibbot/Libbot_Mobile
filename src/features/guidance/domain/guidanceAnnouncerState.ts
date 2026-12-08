@@ -78,6 +78,7 @@ export const guidanceAnnouncerTransitions = {
 export interface GuidanceAnnouncementRecord {
   started: boolean;
   terminal: boolean;
+  spokenNotifyKeys: Set<string>;
 }
 
 /**
@@ -99,6 +100,7 @@ export class GuidanceAnnouncementRegistry {
     this.records.set(jobId, {
       started: true,
       terminal: existing?.terminal ?? false,
+      spokenNotifyKeys: existing?.spokenNotifyKeys ?? new Set<string>(),
     });
     return true;
   }
@@ -110,6 +112,27 @@ export class GuidanceAnnouncementRegistry {
     this.records.set(jobId, {
       started: existing?.started ?? false,
       terminal: true,
+      spokenNotifyKeys: existing?.spokenNotifyKeys ?? new Set<string>(),
+    });
+    return true;
+  }
+
+  hasNotifySpoken(jobId?: string | null): boolean {
+    if (!jobId) return false;
+    return (this.records.get(jobId)?.spokenNotifyKeys.size ?? 0) > 0;
+  }
+
+  markNotifySpoken(jobId: string | null | undefined, notifyKey: string): boolean {
+    const normalizedKey = notifyKey.trim();
+    if (!jobId || !normalizedKey) return false;
+    const existing = this.records.get(jobId);
+    const spokenNotifyKeys = existing?.spokenNotifyKeys ?? new Set<string>();
+    if (spokenNotifyKeys.has(normalizedKey)) return false;
+    spokenNotifyKeys.add(normalizedKey);
+    this.records.set(jobId, {
+      started: existing?.started ?? false,
+      terminal: existing?.terminal ?? false,
+      spokenNotifyKeys,
     });
     return true;
   }

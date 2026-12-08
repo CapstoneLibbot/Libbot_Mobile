@@ -130,10 +130,29 @@ export function useGuidanceExecutionTracking({
     if (!activeSession || activeSession.terminalStatus) return;
     let mounted = true;
 
+function extractNotifySpeech(
+  state: BookGuidanceExecution,
+): { key: string; message: string } | null {
+  if (state.status.trim().toUpperCase() !== "STEP_COMPLETED") return null;
+  const result = state.result;
+  const stepType = (state.currentStepType ?? result?.type ?? "").trim().toUpperCase();
+  if (stepType !== "NOTIFY") return null;
+  if (result?.status?.trim().toLowerCase() === "error") return null;
+  if (result?.channel?.trim().toUpperCase() === "LOG") return null;
+  const message = typeof result?.message === "string" ? result.message.trim() : "";
+  if (!message) return null;
+  const key = state.stepRunId?.trim() || `${state.currentStep ?? "NOTIFY"}:${message}`;
+  return { key, message };
+}
+
     const handleState = (state: BookGuidanceExecution, fromRealtime: boolean) => {
       if (!mounted) return;
       latestExecutionRef.current = state;
       setExecution(state);
+      const notify = extractNotifySpeech(state);
+      if (notify) {
+        announcerRef.current.announceNotification(notify.message, notify.key);
+      }
       const normalized = state.status.toLowerCase();
       if (normalized === "completed" || normalized === "succeeded") {
         if (feedbackNavigated.current) return;
@@ -168,9 +187,11 @@ export function useGuidanceExecutionTracking({
         {
           status: payload.status,
           currentStep: payload.currentStep ?? payload.step ?? null,
+          stepRunId: payload.stepRunId ?? null,
           currentStepType: payload.currentStepType ?? null,
           expectedEventType: payload.expectedEventType ?? null,
           allowedValues: payload.allowedValues,
+          result: (payload.result as BookGuidanceExecution["result"]) ?? null,
           error: payload.error ?? null,
         },
         true,

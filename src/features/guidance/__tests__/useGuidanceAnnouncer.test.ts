@@ -118,5 +118,20 @@ describe("Guidance Announcer State Transitions & Machine Contract", () => {
       expect(registry.hasAnnouncedStart("job-1")).toBe(false);
       expect(registry.hasAnnouncedStart("job-2")).toBe(false);
     });
+
+    it("deduplicates NOTIFY steps by stepRunId/key per jobId and tracks hasNotifySpoken", () => {
+      const registry = new GuidanceAnnouncementRegistry();
+      expect(registry.hasNotifySpoken("job-1")).toBe(false);
+      expect(registry.markNotifySpoken("job-1", "run-1")).toBe(true);
+      expect(registry.hasNotifySpoken("job-1")).toBe(true);
+      // Duplicate SignalR/polling delivery for same stepRunId is ignored
+      expect(registry.markNotifySpoken("job-1", "run-1")).toBe(false);
+      // Subsequent NOTIFY step in the same job is allowed
+      expect(registry.markNotifySpoken("job-1", "run-2")).toBe(true);
+
+      registry.clearJob("job-1");
+      expect(registry.hasNotifySpoken("job-1")).toBe(false);
+      expect(registry.markNotifySpoken("job-1", "run-1")).toBe(true);
+    });
   });
 });

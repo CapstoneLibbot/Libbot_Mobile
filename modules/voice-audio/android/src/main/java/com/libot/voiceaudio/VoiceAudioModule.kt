@@ -139,7 +139,7 @@ private class VoiceAudioSession(
   private var pendingGreetingText: String? = null
   private var greetingUtteranceId: String? = null
   private var promptUtteranceId: String? = null
-  private var pendingAnnouncementText: String? = null
+  private val pendingAnnouncementTexts = ArrayDeque<String>()
   private var pendingConnect: Promise? = null
   private var connectedUrl: String? = null
   private var connectedDeviceId: String? = null
@@ -341,7 +341,7 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
-      pendingAnnouncementText = null
+      pendingAnnouncementTexts.clear()
     }
   }
 
@@ -355,7 +355,7 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
-      pendingAnnouncementText = null
+      pendingAnnouncementTexts.clear()
     }
   }
 
@@ -370,7 +370,7 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
-      pendingAnnouncementText = null
+      pendingAnnouncementTexts.clear()
       if (!intentionallyClosed && webSocket != null && !userMuted) {
         resumeCapture()
       }
@@ -383,7 +383,7 @@ private class VoiceAudioSession(
     mainHandler.post {
       stopCapture()
       if (!textToSpeechReady) {
-        pendingAnnouncementText = text
+        pendingAnnouncementTexts.addLast(text)
         prepareNativeTts()
         return@post
       }
@@ -394,13 +394,13 @@ private class VoiceAudioSession(
   private fun speakAnnouncementText(text: String) {
     val engine = textToSpeech
     if (engine == null || !textToSpeechReady) {
-      pendingAnnouncementText = text
+      pendingAnnouncementTexts.addLast(text)
       prepareNativeTts()
       return
     }
     stopCapture()
     val utteranceId = "libot-announcement-${++utteranceSequence}"
-    if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) == TextToSpeech.ERROR) {
+    if (engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId) == TextToSpeech.ERROR) {
       if (!intentionallyClosed) emit(mapOf("type" to "error", "code" to "ANDROID_TTS_QUEUE_FAILED", "text" to "Không thể phát thông báo tiếng Việt."))
     }
   }
@@ -952,9 +952,8 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       speakGreetingText(text)
     }
-    pendingAnnouncementText?.let { text ->
-      pendingAnnouncementText = null
-      speakAnnouncementText(text)
+    while (pendingAnnouncementTexts.isNotEmpty()) {
+      speakAnnouncementText(pendingAnnouncementTexts.removeFirst())
     }
     drainQueuedTts()
   }

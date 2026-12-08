@@ -775,7 +775,7 @@ private class VoiceAudioSession(
     pendingGreetingText = null
     greetingUtteranceId = null
     promptUtteranceId = null
-    pendingAnnouncementText = null
+    pendingAnnouncementTexts.clear()
   }
 
   private fun speakPromptAndResume(text: String) {

@@ -33,7 +33,6 @@ export interface VoiceConversationEntry {
 
 export interface VoiceGuidanceStart {
   jobId: string;
-  executionId: string;
   guidanceKind: GuidanceKind;
   startStatus: GuidanceStartStatus;
   destinationId: string;
@@ -384,8 +383,8 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
           return;
         }
         case "guidance_started": {
-          const { jobId, executionId, guidanceKind, startStatus, destinationId, destinationName, runtimeId } = event;
-          if (!jobId || !executionId || !destinationId || !destinationName || !runtimeId ||
+          const { jobId, guidanceKind, startStatus, destinationId, destinationName, runtimeId } = event;
+          if (!jobId || !destinationId || !destinationName || !runtimeId ||
             (guidanceKind !== "BOOK_GUIDANCE" && guidanceKind !== "LOCATION_GUIDANCE") ||
             (startStatus !== "ACCEPTED" && startStatus !== "FAILED")) return;
           clearResponseTimer();
@@ -394,7 +393,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
             setError("Robot chưa sẵn sàng để dẫn đường lúc này.");
             return;
           }
-          setGuidanceStart({ jobId, executionId, guidanceKind, startStatus, destinationId, destinationName, runtimeId });
+          setGuidanceStart({ jobId, guidanceKind, startStatus, destinationId, destinationName, runtimeId });
           return;
         }
         case "disconnected":

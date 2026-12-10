@@ -58,7 +58,6 @@ export interface BookGuidanceStartRequest {
 
 export interface BookGuidanceStartResponse {
   jobId: string;
-  executionId: string;
   runtimeId: string;
   workflowId: string;
   robot?: unknown;
@@ -224,15 +223,15 @@ export const bookGuidanceApi = {
     return response.data;
   },
 
-  async getExecution(executionId: string): Promise<BookGuidanceExecution> {
+  async getExecution(jobId: string): Promise<BookGuidanceExecution> {
     const response = await apiClient.get<{ execution: BookGuidanceExecution }>(
-      `/book-guidance/executions/${encodeURIComponent(executionId)}`,
+      `/book-guidance/executions/${encodeURIComponent(jobId)}`,
     );
     return response.data.execution;
   },
 
-  async submitEvent(executionId: string, eventType: string, data: Record<string, unknown>): Promise<void> {
-    await apiClient.post("/book-guidance/events", { executionId, eventType, data });
+  async submitEvent(jobId: string, eventType: string, data: Record<string, unknown>): Promise<void> {
+    await apiClient.post("/book-guidance/events", { jobId, eventType, data });
   },
 
   async complete(jobId: string, succeeded: boolean, message?: string): Promise<void> {

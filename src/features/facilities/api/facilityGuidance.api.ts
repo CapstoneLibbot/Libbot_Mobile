@@ -47,7 +47,6 @@ interface FacilitySearchResponseDto {
 
 export interface FacilityGuidanceStartResponse {
   jobId: string;
-  executionId: string;
   runtimeId: string;
   workflowId: string;
 }
@@ -139,13 +138,13 @@ export const facilityGuidanceApi = {
     return response.data;
   },
 
-  async getExecution(executionId: string): Promise<FacilityGuidanceExecution> {
-    const response = await apiClient.get<{ execution: FacilityGuidanceExecution }>(`/facility-guidance/executions/${encodeURIComponent(executionId)}`);
+  async getExecution(jobId: string): Promise<FacilityGuidanceExecution> {
+    const response = await apiClient.get<{ execution: FacilityGuidanceExecution }>(`/facility-guidance/executions/${encodeURIComponent(jobId)}`);
     return response.data.execution;
   },
 
-  async submitEvent(executionId: string, eventType: string, data: Record<string, unknown>): Promise<void> {
-    await apiClient.post("/facility-guidance/events", { executionId, eventType, data });
+  async submitEvent(jobId: string, eventType: string, data: Record<string, unknown>): Promise<void> {
+    await apiClient.post("/facility-guidance/events", { jobId, eventType, data });
   },
 
   async complete(jobId: string, succeeded: boolean, message?: string): Promise<void> {

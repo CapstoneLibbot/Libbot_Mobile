@@ -220,8 +220,8 @@ function extractNotifySpeech(
       try {
         const state =
           activeSession.guidanceKind === "LOCATION_GUIDANCE"
-            ? await facilityGuidanceApi.getExecution(activeSession.executionId)
-            : await bookGuidanceApi.getExecution(activeSession.executionId);
+            ? await facilityGuidanceApi.getExecution(activeSession.jobId)
+            : await bookGuidanceApi.getExecution(activeSession.jobId);
         handleState(state, false);
       } catch (error: unknown) {
         if (mounted && onErrorMessageRef.current) {

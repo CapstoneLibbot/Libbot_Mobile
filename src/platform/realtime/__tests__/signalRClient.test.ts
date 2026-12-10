@@ -94,7 +94,6 @@ describe("SignalR Client and Specific Cleanup Subscriptions (src/platform)", () 
 
     handlers["JobStepChanged"]?.({
       jobId: "job-1",
-      executionId: "job-1",
       runtimeId: "real",
       status: "STEP_COMPLETED",
       currentStep: "S20",

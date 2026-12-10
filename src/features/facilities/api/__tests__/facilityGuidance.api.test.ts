@@ -29,9 +29,18 @@ describe("facilityGuidanceApi", () => {
   });
 
   it("uses facility workflow endpoints", async () => {
-    post.mockResolvedValueOnce({ data: { jobId: "m", executionId: "e", runtimeId: "real", workflowId: "w" } });
+    post.mockResolvedValueOnce({ data: { jobId: "m", runtimeId: "real", workflowId: "w" } });
     await facilityGuidanceApi.start({ query: "Phòng đọc", facilityId: "f-1", runtimeId: "real", armLeaseId: "lease" });
     expect(post).toHaveBeenCalledWith("/facility-guidance/start", { query: "Phòng đọc", facilityId: "f-1", runtimeId: "real", armLeaseId: "lease" });
+  });
+
+  it("tracks and sends events using the job ID", async () => {
+    get.mockResolvedValueOnce({ data: { execution: { status: "RUNNING" } } });
+    post.mockResolvedValueOnce({ data: {} });
+    await facilityGuidanceApi.getExecution("job-1");
+    await facilityGuidanceApi.submitEvent("job-1", "CONFIRM", {});
+    expect(get).toHaveBeenCalledWith("/facility-guidance/executions/job-1");
+    expect(post).toHaveBeenCalledWith("/facility-guidance/events", { jobId: "job-1", eventType: "CONFIRM", data: {} });
   });
 
   it("filters repository results by API type", async () => {

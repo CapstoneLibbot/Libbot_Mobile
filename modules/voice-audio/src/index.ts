@@ -29,7 +29,6 @@ export type VoiceNativeEvent = {
   books?: VoiceBookResult[];
   locations?: VoiceLocationResult[];
   jobId?: string;
-  executionId?: string;
   guidanceKind?: GuidanceKind;
   startStatus?: "ACCEPTED" | "FAILED";
   destinationId?: string;

@@ -225,7 +225,6 @@ export function GuidanceScreen({
             });
       const next: GuidanceSession = {
         jobId: started.jobId,
-        executionId: started.executionId,
         runtimeId: started.runtimeId || runtimeId,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,

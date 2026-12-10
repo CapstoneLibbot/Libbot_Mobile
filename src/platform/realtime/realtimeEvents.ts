@@ -59,7 +59,6 @@ export const jobstatusPayloadSchema = z.object({
 export const jobstepPayloadSchema = z.object({
   jobId: z.string(),
   step: z.string().optional(),
-  executionId: z.string().optional(),
   runtimeId: z.string().optional(),
   status: z.string().optional(),
   currentStep: z.string().nullable().optional(),

@@ -5,7 +5,7 @@ import { signalRClient } from "@/platform/realtime";
 const DISCONNECTED_POLL_MS = 2_000;
 const CONNECTED_FALLBACK_POLL_MS = 15_000;
 
-export function useRobotRuntimeTelemetry(runtimeId: string): {
+export function useRobotRuntimeTelemetry(execution_mode: string): {
   runtime: RobotRuntime | null;
   realtimeConnected: boolean;
   refreshRuntime: () => Promise<RobotRuntime | null>;
@@ -21,21 +21,21 @@ export function useRobotRuntimeTelemetry(runtimeId: string): {
     polling.current = true;
     lastRestRefreshAt.current = Date.now();
     try {
-      const latest = await bookGuidanceApi.getRuntime(runtimeId);
-      if (latest.id === runtimeId) setRuntime(latest);
+      const latest = await bookGuidanceApi.getRuntime(execution_mode);
+      if (latest.id === execution_mode) setRuntime(latest);
       return latest;
     } catch {
-      setRuntime((current) => current?.id === runtimeId ? { ...current, connected: false, stale: true } : current);
+      setRuntime((current) => current?.id === execution_mode ? { ...current, connected: false, stale: true } : current);
       return null;
     } finally {
       polling.current = false;
     }
-  }, [runtimeId]);
+  }, [execution_mode]);
 
   useEffect(() => {
     let mounted = true;
     const acceptSnapshot = (snapshot: RobotRuntime) => {
-      if (snapshot.id !== runtimeId) return;
+      if (snapshot.id !== execution_mode) return;
       setRuntime(snapshot);
       setRealtimeConnected(true);
     };
@@ -46,7 +46,7 @@ export function useRobotRuntimeTelemetry(runtimeId: string): {
       if (subscribing.current) return;
       subscribing.current = true;
       try {
-        await signalRClient.subscribeRuntime(runtimeId);
+        await signalRClient.subscribeRuntime(execution_mode);
         if (mounted) setRealtimeConnected(signalRClient.getConnection()?.state === "Connected");
       } catch {
         if (mounted) setRealtimeConnected(false);
@@ -78,9 +78,9 @@ export function useRobotRuntimeTelemetry(runtimeId: string): {
       clearInterval(timer);
       unsubscribeTelemetry();
       unsubscribeConnection();
-      void signalRClient.unsubscribeRuntime(runtimeId).catch(() => {});
+      void signalRClient.unsubscribeRuntime(execution_mode).catch(() => {});
     };
-  }, [runtimeId, refreshRuntime]);
+  }, [execution_mode, refreshRuntime]);
 
   return { runtime, realtimeConnected, refreshRuntime };
 }

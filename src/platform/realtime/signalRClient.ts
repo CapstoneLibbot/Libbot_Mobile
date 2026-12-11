@@ -53,14 +53,14 @@ export class SignalRClient {
 
     this.attachListeners(this.connection);
     this.connection.onreconnected(async () => {
-      for (const runtimeId of this.runtimeGroups) {
-        try { await this.connection?.invoke("SubscribeRuntime", runtimeId); } catch { /* REST polling remains available. */ }
+      for (const execution_mode of this.runtimeGroups) {
+        try { await this.connection?.invoke("SubscribeRuntime", execution_mode); } catch { /* REST polling remains available. */ }
       }
     });
 
     try {
       await this.connection.start();
-      for (const runtimeId of this.runtimeGroups) await this.connection.invoke("SubscribeRuntime", runtimeId);
+      for (const execution_mode of this.runtimeGroups) await this.connection.invoke("SubscribeRuntime", execution_mode);
     } catch (error) {
       this.connection = null;
       throw error;
@@ -127,16 +127,16 @@ export class SignalRClient {
     return this.connection.invoke(methodName, ...args);
   }
 
-  async subscribeRuntime(runtimeId: string): Promise<void> {
-    this.runtimeGroups.add(runtimeId);
+  async subscribeRuntime(execution_mode: string): Promise<void> {
+    this.runtimeGroups.add(execution_mode);
     await this.connect();
-    await this.connection!.invoke("SubscribeRuntime", runtimeId);
+    await this.connection!.invoke("SubscribeRuntime", execution_mode);
   }
 
-  async unsubscribeRuntime(runtimeId: string): Promise<void> {
-    this.runtimeGroups.delete(runtimeId);
+  async unsubscribeRuntime(execution_mode: string): Promise<void> {
+    this.runtimeGroups.delete(execution_mode);
     if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      await this.connection.invoke("UnsubscribeRuntime", runtimeId);
+      await this.connection.invoke("UnsubscribeRuntime", execution_mode);
     }
   }
 

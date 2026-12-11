@@ -33,7 +33,7 @@ export type VoiceNativeEvent = {
   startStatus?: "ACCEPTED" | "FAILED";
   destinationId?: string;
   destinationName?: string;
-  runtimeId?: string;
+  execution_mode?: string;
 };
 
 export type GuidanceKind = "BOOK_GUIDANCE" | "LOCATION_GUIDANCE";

@@ -49,7 +49,7 @@ Android Kiosk (modules/voice-audio)
 | --- | --- | --- |
 | `hello` | `{"type":"hello","transport":"websocket","session_id":"..."}` | Xác nhận handshake thành công; Mobile emit `connected` và bắt đầu mở mic (nếu modal đang mở). |
 | `tool_result` | `{"type":"tool_result","tool":"search_books","query":"python","totalMatches":3,"books":[{"bookId":"...","title":"...","author":"...","canGuide":true}]}` | Hiển thị thẻ kết quả sách/khu vực ngay trên UI nhật ký hội thoại. Hỗ trợ `tool`: `"search_books"` hoặc `"search_locations"`. |
-| `guidance_started` | `{"type":"guidance_started","jobId":"...","executionId":"...","guidanceKind":"BOOK_GUIDANCE","startStatus":"ACCEPTED","destinationId":"...","destinationName":"...","runtimeId":"..."}` | Kích hoạt điều hướng sang màn hình dẫn đường khi robot nhận lệnh từ MCP. `guidanceKind`: `"BOOK_GUIDANCE" \| "LOCATION_GUIDANCE"`, `startStatus`: `"ACCEPTED" \| "FAILED"`. |
+| `guidance_started` | `{"type":"guidance_started","jobId":"...","executionId":"...","guidanceKind":"BOOK_GUIDANCE","startStatus":"ACCEPTED","destinationId":"...","destinationName":"...","execution_mode":"..."}` | Kích hoạt điều hướng sang màn hình dẫn đường khi robot nhận lệnh từ MCP. `guidanceKind`: `"BOOK_GUIDANCE" \| "LOCATION_GUIDANCE"`, `startStatus`: `"ACCEPTED" \| "FAILED"`. |
 | `tts` | `{"type":"tts","state":"sentence_start","text":"Tôi tìm thấy 3 cuốn sách về Python."}` | Đẩy từng câu đã hoàn chỉnh xuống Android `TextToSpeech` đọc ngay lập tức (không cần đợi cả đoạn). |
 | `tts` (stop) | `{"type":"tts","state":"stop"}` | Báo kết thúc lượt nói. Khi Android đọc hết hàng đợi, mic tự động mở lại cho câu hỏi tiếp theo. |
 | `error` | `{"type":"error","message":"Không thể kết nối máy chủ AI."}` | Hiển thị thông báo lỗi thân thiện trên modal. |

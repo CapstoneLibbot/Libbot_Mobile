@@ -48,7 +48,7 @@ export interface RobotRuntime {
 }
 
 export interface BookGuidanceStartRequest {
-  runtimeId: string;
+  execution_mode: string;
   endpointId: string;
   bookId?: string;
   bookItemId?: string;
@@ -58,7 +58,7 @@ export interface BookGuidanceStartRequest {
 
 export interface BookGuidanceStartResponse {
   jobId: string;
-  runtimeId: string;
+  execution_mode: string;
   workflowId: string;
   robot?: unknown;
 }
@@ -92,7 +92,7 @@ export interface BookGuidanceExecution {
 }
 
 export interface RuntimeArmLease {
-  runtimeId: string;
+  execution_mode: string;
   leaseId: string;
   expiresAt: string;
 }
@@ -191,8 +191,8 @@ export const bookGuidanceApi = {
     return response.data;
   },
 
-  async getRuntime(runtimeId: string): Promise<RobotRuntime> {
-    const response = await apiClient.get<RobotRuntime>(`/robot-runtimes/${encodeURIComponent(runtimeId)}`);
+  async getRuntime(execution_mode: string): Promise<RobotRuntime> {
+    const response = await apiClient.get<RobotRuntime>(`/robot-runtimes/${encodeURIComponent(execution_mode)}`);
     return response.data;
   },
 
@@ -209,13 +209,13 @@ export const bookGuidanceApi = {
     }
   },
 
-  async arm(runtimeId: string): Promise<RuntimeArmLease> {
-    const response = await apiClient.post<RuntimeArmLease>(`/robot-runtimes/${encodeURIComponent(runtimeId)}/arm`);
+  async arm(execution_mode: string): Promise<RuntimeArmLease> {
+    const response = await apiClient.post<RuntimeArmLease>(`/robot-runtimes/${encodeURIComponent(execution_mode)}/arm`);
     return response.data;
   },
 
-  async disarm(runtimeId: string): Promise<void> {
-    await apiClient.delete(`/robot-runtimes/${encodeURIComponent(runtimeId)}/arm`);
+  async disarm(execution_mode: string): Promise<void> {
+    await apiClient.delete(`/robot-runtimes/${encodeURIComponent(execution_mode)}/arm`);
   },
 
   async start(request: BookGuidanceStartRequest): Promise<BookGuidanceStartResponse> {

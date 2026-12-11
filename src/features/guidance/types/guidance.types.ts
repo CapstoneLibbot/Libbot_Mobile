@@ -54,7 +54,7 @@ export interface GuidanceJob {
 
 export interface GuidanceSession {
   jobId: string;
-  runtimeId: string;
+  execution_mode: string;
   destinationId: string;
   destinationName: string;
   guidanceKind: GuidanceKind;

@@ -65,8 +65,8 @@ export function GuidanceScreen({
   const session = useKioskStore((state) => state.activeGuidanceSession);
   const setSession = useKioskStore((state) => state.setActiveGuidanceSession);
   const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const preferredRuntimeId =
-    session?.destinationId === endpointId ? session.runtimeId : "real";
+  const preferredExecutionMode =
+    session?.destinationId === endpointId ? session.execution_mode : "real";
   const mapRotationDeg = 0;
   const [busy, setBusy] = useState(false);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
@@ -86,17 +86,17 @@ export function GuidanceScreen({
     staleTime: 60_000,
   });
 
-  const runtimeId = useMemo(() => {
+  const execution_mode = useMemo(() => {
     const items = runtimesQuery.data;
-    if (!items) return preferredRuntimeId;
+    if (!items) return preferredExecutionMode;
     const realRuntimes = items.filter(
       (item) =>
         item.kind?.toUpperCase() === "REAL" ||
         item.id.toLowerCase() === "real",
     );
-    const selected = realRuntimes.find((item) => item.id === preferredRuntimeId);
-    return selected?.id ?? realRuntimes[0]?.id ?? preferredRuntimeId;
-  }, [preferredRuntimeId, runtimesQuery.data]);
+    const selected = realRuntimes.find((item) => item.id === preferredExecutionMode);
+    return selected?.id ?? realRuntimes[0]?.id ?? preferredExecutionMode;
+  }, [preferredExecutionMode, runtimesQuery.data]);
 
   const errorMessage =
     actionErrorMessage ??
@@ -106,7 +106,7 @@ export function GuidanceScreen({
         ? getErrorMessage(runtimesQuery.error)
         : null);
 
-  const { runtime } = useRobotRuntimeTelemetry(runtimeId);
+  const { runtime } = useRobotRuntimeTelemetry(execution_mode);
 
   const activeSession = session?.destinationId === endpointId ? session : null;
   const effectiveKind: GuidanceKind =
@@ -145,7 +145,7 @@ export function GuidanceScreen({
         : null,
     [endpoint],
   );
-  const runtimeMatchesSelection = runtime?.id === runtimeId;
+  const runtimeMatchesSelection = runtime?.id === execution_mode;
   const robotConnected = Boolean(runtimeMatchesSelection && runtime?.connected && !runtime?.stale);
   const selectedSavedRobotMap = savedRobotMap;
   const robotPose = runtimeMatchesSelection
@@ -201,7 +201,7 @@ export function GuidanceScreen({
     try {
       let leaseId: string | undefined;
       try {
-        const lease = await bookGuidanceApi.arm(runtimeId);
+        const lease = await bookGuidanceApi.arm(execution_mode);
         leaseId = lease.leaseId;
       } catch {
         // Backend will auto-arm if already initialized
@@ -212,11 +212,11 @@ export function GuidanceScreen({
           ? await facilityGuidanceApi.start({
               query: initialQuery?.trim() || endpoint.name,
               facilityId: facilityId || endpoint.id,
-              runtimeId,
+              execution_mode: execution_mode,
               armLeaseId: leaseId,
             })
           : await bookGuidanceApi.start({
-              runtimeId,
+              execution_mode: execution_mode,
               endpointId: endpoint.id,
               bookId,
               bookItemId,
@@ -225,7 +225,7 @@ export function GuidanceScreen({
             });
       const next: GuidanceSession = {
         jobId: started.jobId,
-        runtimeId: started.runtimeId || runtimeId,
+        execution_mode: started.execution_mode || execution_mode,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,
         guidanceKind: effectiveKind,
@@ -248,7 +248,7 @@ export function GuidanceScreen({
     initialQuery,
     recordInteraction,
     resetTracking,
-    runtimeId,
+    execution_mode,
     runtimeReady,
     setSession,
   ]);

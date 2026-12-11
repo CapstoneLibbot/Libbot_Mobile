@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors, spacing } from "@/shared/theme";
+import type { RobotFaceMood } from "@/features/guidance/domain/robotActivityMapper";
 import {
   GLANCE_TARGETS,
   ROBOT_EYE_DIMENSIONS,
@@ -26,11 +27,22 @@ export interface RobotFaceRef {
 }
 
 export interface RobotFaceProps {
+  mood?: RobotFaceMood;
   style?: object;
 }
 
+const MOUTH_PATHS: Record<RobotFaceMood, { d: string; filled?: boolean }> = {
+  calm: { d: "M 12 6 Q 44 26 76 6" },
+  focused: { d: "M 20 12 Q 44 18 68 12" },
+  waiting: { d: "M 24 14 Q 44 15 64 14" },
+  speaking: { d: "M 16 8 Q 44 26 72 8 Q 44 14 16 8 Z", filled: true },
+  capturing: { d: "M 14 8 Q 44 24 74 8" },
+  scanning: { d: "M 20 12 Q 44 18 68 12" },
+  charging: { d: "M 18 10 Q 44 22 70 10" },
+};
+
 export const RobotFace = forwardRef<RobotFaceRef, RobotFaceProps>(
-  function RobotFace({ style }, ref): React.ReactElement {
+  function RobotFace({ mood = "calm", style }, ref): React.ReactElement {
     const gazeX = useRef(new Animated.Value(0)).current;
     const gazeY = useRef(new Animated.Value(0)).current;
     const blinkScaleY = useRef(new Animated.Value(1)).current;
@@ -259,6 +271,73 @@ export const RobotFace = forwardRef<RobotFaceRef, RobotFaceProps>(
       [blinkScaleY, faceScale, gazeX, gazeY, isReduceMotion],
     );
 
+    useEffect(() => {
+      if (isReduceMotion || isInteracting.current) return;
+      let pulseLoop: Animated.CompositeAnimation | null = null;
+
+      if (mood === "speaking") {
+        pulseLoop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(faceScale, {
+              toValue: 1.04,
+              duration: 420,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+            Animated.timing(faceScale, {
+              toValue: 1,
+              duration: 420,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+          ]),
+        );
+        pulseLoop.start();
+      } else if (mood === "scanning") {
+        pulseLoop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(gazeX, {
+              toValue: -12,
+              duration: 600,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+            Animated.timing(gazeX, {
+              toValue: 12,
+              duration: 600,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+          ]),
+        );
+        pulseLoop.start();
+      } else if (mood === "capturing") {
+        executeBlink();
+      } else if (mood === "charging") {
+        Animated.timing(blinkScaleY, {
+          toValue: 0.22,
+          duration: 300,
+          useNativeDriver: true,
+        }).start();
+      } else if (mood === "focused") {
+        Animated.parallel([
+          Animated.timing(gazeX, { toValue: 0, duration: 250, useNativeDriver: true }),
+          Animated.timing(gazeY, { toValue: 0, duration: 250, useNativeDriver: true }),
+          Animated.timing(faceScale, { toValue: 0.98, duration: 250, useNativeDriver: true }),
+          Animated.timing(blinkScaleY, { toValue: 1, duration: 200, useNativeDriver: true }),
+        ]).start();
+      } else {
+        Animated.parallel([
+          Animated.timing(faceScale, { toValue: 1, duration: 250, useNativeDriver: true }),
+          Animated.timing(blinkScaleY, { toValue: 1, duration: 200, useNativeDriver: true }),
+        ]).start();
+      }
+
+      return () => {
+        pulseLoop?.stop();
+      };
+    }, [mood, isReduceMotion, faceScale, gazeX, gazeY, blinkScaleY, executeBlink]);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -303,16 +382,16 @@ export const RobotFace = forwardRef<RobotFaceRef, RobotFaceProps>(
             />
           </View>
 
-          {/* Friendly curved smile */}
+          {/* Dynamic mouth expression */}
           <View style={styles.smileContainer}>
             <Svg width={88} height={28} viewBox="0 0 88 28">
               <Path
-                d="M 12 6 Q 44 26 76 6"
+                d={MOUTH_PATHS[mood].d}
                 stroke={colors.text}
                 strokeWidth={4.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                fill="none"
+                fill={MOUTH_PATHS[mood].filled ? colors.primary : "none"}
               />
             </Svg>
           </View>

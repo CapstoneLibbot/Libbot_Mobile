@@ -212,11 +212,11 @@ export function GuidanceScreen({
           ? await facilityGuidanceApi.start({
               query: initialQuery?.trim() || endpoint.name,
               facilityId: facilityId || endpoint.id,
-              execution_mode: execution_mode,
+              execution_mode,
               armLeaseId: leaseId,
             })
           : await bookGuidanceApi.start({
-              execution_mode: execution_mode,
+              execution_mode,
               endpointId: endpoint.id,
               bookId,
               bookItemId,
@@ -225,7 +225,7 @@ export function GuidanceScreen({
             });
       const next: GuidanceSession = {
         jobId: started.jobId,
-        execution_mode: started.execution_mode || execution_mode,
+        execution_mode: started.execution_mode || started.runtimeId || execution_mode,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,
         guidanceKind: effectiveKind,

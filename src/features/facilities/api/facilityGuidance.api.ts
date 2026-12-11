@@ -47,7 +47,8 @@ interface FacilitySearchResponseDto {
 
 export interface FacilityGuidanceStartResponse {
   jobId: string;
-  execution_mode: string;
+  execution_mode?: string;
+  runtimeId?: string;
   workflowId: string;
 }
 
@@ -133,8 +134,18 @@ export const facilityGuidanceApi = {
     }
   },
 
-  async start(request: { query: string; facilityId: string; execution_mode: string; armLeaseId?: string }): Promise<FacilityGuidanceStartResponse> {
-    const response = await apiClient.post<FacilityGuidanceStartResponse>("/facility-guidance/start", request);
+  async start(request: {
+    query: string;
+    facilityId: string;
+    execution_mode?: string;
+    runtimeId?: string;
+    armLeaseId?: string;
+  }): Promise<FacilityGuidanceStartResponse> {
+    const { runtimeId, execution_mode, ...rest } = request;
+    const response = await apiClient.post<FacilityGuidanceStartResponse>("/facility-guidance/start", {
+      ...rest,
+      execution_mode: execution_mode ?? runtimeId,
+    });
     return response.data;
   },
 

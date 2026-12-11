@@ -383,7 +383,8 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
           return;
         }
         case "guidance_started": {
-          const { jobId, guidanceKind, startStatus, destinationId, destinationName, execution_mode } = event;
+          const { jobId, guidanceKind, startStatus, destinationId, destinationName } = event;
+          const execution_mode = event.execution_mode?.trim() || event.runtimeId?.trim();
           if (!jobId || !destinationId || !destinationName || !execution_mode ||
             (guidanceKind !== "BOOK_GUIDANCE" && guidanceKind !== "LOCATION_GUIDANCE") ||
             (startStatus !== "ACCEPTED" && startStatus !== "FAILED")) return;

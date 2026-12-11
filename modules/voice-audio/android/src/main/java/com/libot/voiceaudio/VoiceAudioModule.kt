@@ -541,25 +541,24 @@ private class VoiceAudioSession(
         }
         "guidance_started" -> {
           val jobId = message.optString("jobId")
-          val executionId = message.optString("executionId")
           val guidanceKind = message.optString("guidanceKind")
           val destinationId = message.optString("destinationId")
           val destinationName = message.optString("destinationName")
-          val execution_mode = message.optString("execution_mode")
+          val executionMode = message.optString("execution_mode").ifBlank { message.optString("runtimeId") }
           val startStatus = message.optString("startStatus")
-          if (jobId.isBlank() || executionId.isBlank() || destinationId.isBlank() ||
-            destinationName.isBlank() || execution_mode.isBlank() ||
+          if (jobId.isBlank() || destinationId.isBlank() ||
+            destinationName.isBlank() || executionMode.isBlank() ||
             (guidanceKind != "BOOK_GUIDANCE" && guidanceKind != "LOCATION_GUIDANCE") ||
             (startStatus != "ACCEPTED" && startStatus != "FAILED")) return
           emit(mapOf(
             "type" to "guidance_started",
             "jobId" to jobId,
-            "executionId" to executionId,
             "guidanceKind" to guidanceKind,
             "startStatus" to startStatus,
             "destinationId" to destinationId,
             "destinationName" to destinationName,
-            "execution_mode" to execution_mode,
+            "execution_mode" to executionMode,
+            "runtimeId" to executionMode,
           ))
         }
         // The server can report a listening state during the handshake. The

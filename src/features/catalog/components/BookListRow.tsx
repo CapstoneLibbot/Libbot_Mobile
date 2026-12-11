@@ -59,7 +59,7 @@ export function BookListRow({
             </AppText>
           ) : (
             <AppText variant="caption" style={styles.compactBorrowedText}>
-              Đang mượn
+              Không khả dụng
             </AppText>
           )}
         </View>

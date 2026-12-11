@@ -34,6 +34,7 @@ export type VoiceNativeEvent = {
   destinationId?: string;
   destinationName?: string;
   execution_mode?: string;
+  runtimeId?: string;
 };
 
 export type GuidanceKind = "BOOK_GUIDANCE" | "LOCATION_GUIDANCE";

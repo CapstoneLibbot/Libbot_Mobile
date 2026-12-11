@@ -57,7 +57,7 @@
     "test": "vitest run --config vitest.config.ts",
     "postinstall": "patch-package",
     "validate": "npm run typecheck && npm run lint && npm test && npx expo install --check && npx expo-doctor",
-    "build:apk:local": "set -a && . ./.env && set +a && export NODE_ENV=production && export ANDROID_HOME=$HOME/Library/Android/sdk && export JAVA_HOME=$(/usr/libexec/java_home) && export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator && (cd android && ./gradlew --no-daemon :app:assembleRelease) && cp android/app/build/outputs/apk/release/app-release.apk build-$(date +%s).apk",
+    "build:apk:local": "set -a && . ./.env && set +a && export NODE_ENV=production && export ANDROID_HOME=$HOME/Library/Android/sdk && export JAVA_HOME=$(/usr/libexec/java_home) && export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator && rm -rf .expo android/app/build/generated/assets/react/release android/app/build/intermediates/assets/release && (cd android && ./gradlew --no-daemon :app:assembleRelease) && cp android/app/build/outputs/apk/release/app-release.apk build-$(date +%s).apk",
     "build:apk": "npx eas-cli@latest build --platform android --profile preview"
   },
   "engines": {

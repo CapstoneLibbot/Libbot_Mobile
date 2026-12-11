@@ -1,5 +1,7 @@
 import { kioskTimeoutConfig, useIdleTimeout, useKioskOrientation } from "@/core";
 import { useKioskStore } from "@/core/state";
+import { RobotBusyBanner } from "@/features/guidance/components/RobotBusyBanner";
+import { useGlobalRobotActivitySync } from "@/features/guidance/hooks/useGlobalRobotActivity";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, Stack, usePathname } from "expo-router";
 import React from "react";
@@ -15,6 +17,8 @@ export default function KioskLayout(): React.ReactElement {
   const pathname = usePathname();
   const recordInteraction = useKioskStore((state) => state.recordInteraction);
   const lastMoveInteractionRef = React.useRef(0);
+
+  useGlobalRobotActivitySync();
 
   // Reset session and return to idle when kiosk is inactive and no job is active
   useIdleTimeout({
@@ -49,6 +53,7 @@ export default function KioskLayout(): React.ReactElement {
       }}
     >
       <Stack screenOptions={{ headerShown: false }} />
+      <RobotBusyBanner hidden={!pathname || pathname.endsWith("/idle") || pathname === "/"} />
     </View>
   );
 }

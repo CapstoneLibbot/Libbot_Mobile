@@ -48,7 +48,8 @@ export interface RobotRuntime {
 }
 
 export interface BookGuidanceStartRequest {
-  execution_mode: string;
+  execution_mode?: string;
+  runtimeId?: string;
   endpointId: string;
   bookId?: string;
   bookItemId?: string;
@@ -58,7 +59,8 @@ export interface BookGuidanceStartRequest {
 
 export interface BookGuidanceStartResponse {
   jobId: string;
-  execution_mode: string;
+  execution_mode?: string;
+  runtimeId?: string;
   workflowId: string;
   robot?: unknown;
 }
@@ -219,7 +221,11 @@ export const bookGuidanceApi = {
   },
 
   async start(request: BookGuidanceStartRequest): Promise<BookGuidanceStartResponse> {
-    const response = await apiClient.post<BookGuidanceStartResponse>("/book-guidance/start", request);
+    const { runtimeId, execution_mode, ...rest } = request;
+    const response = await apiClient.post<BookGuidanceStartResponse>("/book-guidance/start", {
+      ...rest,
+      execution_mode: execution_mode ?? runtimeId,
+    });
     return response.data;
   },
 

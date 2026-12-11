@@ -10,6 +10,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { useKioskStore } from "@/core/state";
+import { useGlobalRobotUI } from "@/features/guidance/hooks/useGlobalRobotActivity";
 import type { VoiceGuidanceStart } from "../hooks/useVoiceAgentSession";
 import { useNetworkStatus } from "@/platform/network";
 import { AppText } from "@/shared/ui";
@@ -42,6 +43,7 @@ export function IdleAttractScreen({
   const resetKioskSession = useKioskStore((state) => state.resetKioskSession);
   const { isConnected } = useNetworkStatus();
   const { isTablet, isNarrowHeight, insets } = useResponsiveLayout();
+  const robotUI = useGlobalRobotUI();
 
   const robotFaceRef = useRef<RobotFaceRef>(null);
   const isNavigatingRef = useRef(false);
@@ -245,14 +247,19 @@ export function IdleAttractScreen({
               style={[
                 styles.statusDot,
                 {
-                  backgroundColor: isConnected
-                    ? colors.success
-                    : colors.warning,
+                  backgroundColor:
+                    robotUI.mode === "BUSY_ON_MISSION"
+                      ? colors.warning
+                      : isConnected
+                        ? colors.success
+                        : colors.warning,
                 },
               ]}
             />
             <AppText variant="caption" color={colors.textSecondary}>
-              {voice.statusLabel}
+              {robotUI.mode === "BUSY_ON_MISSION"
+                ? `Đang làm nhiệm vụ · ${robotUI.badgeLabel}`
+                : voice.statusLabel}
             </AppText>
           </View>
         </View>
@@ -272,10 +279,10 @@ export function IdleAttractScreen({
               isNarrowHeight && { transform: [{ scale: 0.82 }] },
             ]}
           >
-            <RobotFace ref={robotFaceRef} />
+            <RobotFace ref={robotFaceRef} mood={robotUI.mood} />
           </Pressable>
 
-          {/* Greeting text block */}
+          {/* Greeting / Mission text block */}
           <View
             style={[
               styles.textContainer,
@@ -286,18 +293,29 @@ export function IdleAttractScreen({
               variant={isTablet ? "hero" : "title"}
               style={styles.greetingTitle}
             >
-              Xin chào! Tôi là robot thư viện
+              {robotUI.title}
             </AppText>
-            <AppText
-              variant={isNarrowHeight ? "body" : "subtitle"}
-              color={colors.textSecondary}
-              style={[
-                styles.greetingSubtitle,
-                isNarrowHeight && { lineHeight: 20 },
-              ]}
-            >
-              Tôi có thể giúp bạn tìm sách hoặc dẫn đường trong thư viện
-            </AppText>
+            {robotUI.isSpeechBubble ? (
+              <View style={styles.speechBubble}>
+                <AppText
+                  variant={isNarrowHeight ? "body" : "subtitle"}
+                  style={styles.speechBubbleText}
+                >
+                  “{robotUI.subtitle}”
+                </AppText>
+              </View>
+            ) : (
+              <AppText
+                variant={isNarrowHeight ? "body" : "subtitle"}
+                color={colors.textSecondary}
+                style={[
+                  styles.greetingSubtitle,
+                  isNarrowHeight && { lineHeight: 20 },
+                ]}
+              >
+                {robotUI.subtitle}
+              </AppText>
+            )}
           </View>
         </View>
 
@@ -380,5 +398,20 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 8,
     zIndex: IDLE_MENU_CONFIG.zIndex.fabMenu,
+  },
+  speechBubble: {
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.lg,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    maxWidth: 640,
+  },
+  speechBubbleText: {
+    color: colors.text,
+    fontWeight: "600",
+    textAlign: "center",
   },
 });

@@ -58,7 +58,7 @@ export function BookGridCard({
               <View style={styles.badgeBorrowed}>
                 <View style={styles.dotBorrowed} />
                 <AppText variant="caption" style={styles.textBorrowed}>
-                  Đang mượn
+                  Không khả dụng
                 </AppText>
               </View>
             )}

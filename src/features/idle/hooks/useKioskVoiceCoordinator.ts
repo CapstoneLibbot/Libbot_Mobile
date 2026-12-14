@@ -20,6 +20,7 @@ export {
 
 export interface UseKioskVoiceCoordinatorOptions {
   isConnected: boolean;
+  isBusy?: boolean;
   onRecordInteraction: () => void;
   settleDelayMs?: number;
 }
@@ -47,6 +48,7 @@ export interface UseKioskVoiceCoordinatorReturn {
  */
 export function useKioskVoiceCoordinator({
   isConnected,
+  isBusy = false,
   onRecordInteraction,
   settleDelayMs = DEFAULT_VOICE_SETTLE_DELAY_MS,
 }: UseKioskVoiceCoordinatorOptions): UseKioskVoiceCoordinatorReturn {
@@ -76,17 +78,19 @@ export function useKioskVoiceCoordinator({
 
   // Khi phát hiện từ khóa "Hey Bot"
   const handleWakeWordDetected = useCallback(() => {
+    if (isBusy) return;
     clearSettleTimer();
     onRecordInteraction();
     setState(kioskVoiceStateTransitions.wakeWordDetected());
-  }, [clearSettleTimer, onRecordInteraction]);
+  }, [clearSettleTimer, isBusy, onRecordInteraction]);
 
   // Khi người dùng bấm nút FAB Micro trên màn hình
   const openManualVoice = useCallback(() => {
+    if (isBusy) return;
     clearSettleTimer();
     onRecordInteraction();
     setState(kioskVoiceStateTransitions.manualTriggered());
-  }, [clearSettleTimer, onRecordInteraction]);
+  }, [clearSettleTimer, isBusy, onRecordInteraction]);
 
   // Khi modal đóng (người dùng bấm X / backdrop hoặc timeout 60s)
   const closeVoice = useCallback(() => {
@@ -125,9 +129,9 @@ export function useKioskVoiceCoordinator({
     setState((curr) => kioskVoiceStateTransitions.wakeWordResumedOnFocus(curr));
   }, [clearSettleTimer]);
 
-  // Wake Word chỉ được phép lắng nghe khi isWakeWordPermitted === true
+  // Wake Word chỉ được phép lắng nghe khi isWakeWordPermitted === true và robot không bận
   const wakeWord = useWakeWord({
-    enabled: state.isWakeWordPermitted,
+    enabled: state.isWakeWordPermitted && !isBusy,
     onWakeWord: handleWakeWordDetected,
   });
 

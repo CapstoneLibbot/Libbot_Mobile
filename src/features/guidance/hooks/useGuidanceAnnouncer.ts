@@ -127,8 +127,14 @@ export function useGuidanceAnnouncer({
       clearTimer();
       setState((current) => {
         const transition = guidanceAnnouncerTransitions.arrived(current);
-        if (normalizedJobId) {
-          guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId);
+        const alreadySpokeNotify = normalizedJobId
+          ? guidanceAnnouncementRegistry.hasNotifySpoken(normalizedJobId)
+          : false;
+        if (
+          !alreadySpokeNotify &&
+          (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId))
+        ) {
+          speak(transition.speechText);
         }
         return transition.state;
       });
@@ -137,7 +143,7 @@ export function useGuidanceAnnouncer({
         onComplete?.();
       }, transitionDelayMs);
     },
-    [clearTimer, normalizedJobId, transitionDelayMs],
+    [clearTimer, normalizedJobId, speak, transitionDelayMs],
   );
 
   const announceError = useCallback(

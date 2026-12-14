@@ -154,7 +154,10 @@ function extractNotifySpeech(
         announcerRef.current.announceNotification(notify.message, notify.key);
       }
       const normalized = state.status.toLowerCase();
-      if (normalized === "completed" || normalized === "succeeded") {
+      const stepTypeUpper = (state.currentStepType ?? "").trim().toUpperCase();
+      const isEndStepCompleted =
+        normalized === "step_completed" && stepTypeUpper === "END";
+      if (normalized === "completed" || normalized === "succeeded" || isEndStepCompleted) {
         if (feedbackNavigated.current) return;
         feedbackNavigated.current = true;
         setSession({ ...activeSession, terminalStatus: "COMPLETED" });

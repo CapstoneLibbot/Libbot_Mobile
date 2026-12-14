@@ -28,8 +28,11 @@ const NORMALIZED_JOB_STATUS: Record<
 > = {
   creating: "creating",
   queued: "creating",
+  accepted: "creating",
   active: "active",
   running: "active",
+  waiting: "active",
+  cancel_requested: "active",
   completed: "completed",
   succeeded: "completed",
   cancelled: "cancelled",
@@ -39,20 +42,10 @@ const NORMALIZED_JOB_STATUS: Record<
 export const jobstatusPayloadSchema = z.object({
   jobId: z.string(),
   status: z
-    .enum([
-      "creating",
-      "active",
-      "completed",
-      "cancelled",
-      "failed",
-      "QUEUED",
-      "RUNNING",
-      "SUCCEEDED",
-      "COMPLETED",
-      "FAILED",
-      "CANCELLED",
-    ])
+    .string()
+    .min(1)
     .transform((val) => NORMALIZED_JOB_STATUS[val.toLowerCase()] ?? "active"),
+  rawStatus: z.string().optional(),
   progress: z.number().min(0).max(100).optional(),
 }).passthrough();
 
@@ -95,6 +88,14 @@ export const runtimeTelemetryPayloadSchema = z.object({
   }).nullable(),
 }).passthrough();
 
+export const autoChargeStartedPayloadSchema = z.object({
+  jobId: z.string(),
+  runtimeId: z.string().optional(),
+  execution_mode: z.string().optional(),
+  status: z.string().optional(),
+  batteryPercent: z.number().optional(),
+}).passthrough();
+
 export type RealtimeEventName =
   | "RobotPositionUpdated"
   | "RobotStatusChanged"
@@ -102,6 +103,7 @@ export type RealtimeEventName =
   | "RobotConnectionChanged"
   | "JobStatusChanged"
   | "JobStepChanged"
+  | "AutoChargeStarted"
   | "RobotTelemetryUpdated"
   | "RuntimeConnectionChanged";
 
@@ -112,6 +114,7 @@ export interface RealtimeEventMap {
   RobotConnectionChanged: z.infer<typeof robotConnectionPayloadSchema>;
   JobStatusChanged: z.infer<typeof jobstatusPayloadSchema>;
   JobStepChanged: z.infer<typeof jobstepPayloadSchema>;
+  AutoChargeStarted: z.infer<typeof autoChargeStartedPayloadSchema>;
   RobotTelemetryUpdated: z.infer<typeof runtimeTelemetryPayloadSchema>;
   RuntimeConnectionChanged: z.infer<typeof runtimeTelemetryPayloadSchema>;
 }
@@ -123,6 +126,7 @@ export const realtimeEventSchemas = {
   RobotConnectionChanged: robotConnectionPayloadSchema,
   JobStatusChanged: jobstatusPayloadSchema,
   JobStepChanged: jobstepPayloadSchema,
+  AutoChargeStarted: autoChargeStartedPayloadSchema,
   RobotTelemetryUpdated: runtimeTelemetryPayloadSchema,
   RuntimeConnectionChanged: runtimeTelemetryPayloadSchema,
 };

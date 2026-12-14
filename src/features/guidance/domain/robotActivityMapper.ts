@@ -75,6 +75,18 @@ const STEP_UI_MAP: Record<string, StepUIConfig> = {
     defaultSubtitle: "Đang đồng bộ thông tin với hệ thống",
     badgeLabel: "Xử lý dữ liệu",
   },
+  EVALUATE: {
+    mood: "focused",
+    title: "Đang kiểm tra điều kiện...",
+    defaultSubtitle: "Đang xác định bước tiếp theo",
+    badgeLabel: "Đánh giá",
+  },
+  OPEN_CAMERA: {
+    mood: "capturing",
+    title: "Đang mở camera...",
+    defaultSubtitle: "Chuẩn bị ghi nhận hình ảnh",
+    badgeLabel: "Mở camera",
+  },
   DISPLAY: {
     mood: "charging",
     title: "Đang về trạm sạc",
@@ -116,6 +128,20 @@ export function mapStepToRobotUI(
       subtitle: activity.lastMessage || activity.stepName || config.defaultSubtitle,
       isSpeechBubble: Boolean(activity.lastMessage),
       badgeLabel: config.badgeLabel,
+    };
+  }
+
+  if (
+    !normalizedType &&
+    (activity.status === "ACCEPTED" || activity.status === "QUEUED" || activity.status === "CREATING")
+  ) {
+    return {
+      mode: "BUSY_ON_MISSION",
+      mood: "focused",
+      title: "Mình đang chuẩn bị nhiệm vụ...",
+      subtitle: activity.stepName || "Đang khởi tạo và đồng bộ với robot",
+      isSpeechBubble: false,
+      badgeLabel: "Chuẩn bị",
     };
   }
 

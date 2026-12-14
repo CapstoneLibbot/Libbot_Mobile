@@ -166,6 +166,10 @@ export function GuidanceScreen({
     selectedSavedRobotMap
       ? `MAP V${selectedSavedRobotMap.version}`
       : "REAL";
+  const externalRobotActivity = useKioskStore((state) => state.externalRobotActivity);
+  const busyOnExternalMission = Boolean(
+    externalRobotActivity && externalRobotActivity.jobId !== session?.jobId,
+  );
   const runtimeReady = Boolean(
     runtimeMatchesSelection &&
     runtime?.connected &&
@@ -192,6 +196,12 @@ export function GuidanceScreen({
     if (!runtimeReady) {
       setActionErrorMessage(
         "Robot đang offline, telemetry cũ hoặc chưa định vị. Chưa thể bắt đầu dẫn đường.",
+      );
+      return;
+    }
+    if (busyOnExternalMission) {
+      setActionErrorMessage(
+        `Robot đang bận thực hiện nhiệm vụ khác (${externalRobotActivity?.stepName || "đang xử lý"}). Vui lòng đợi robot hoàn thành.`,
       );
       return;
     }
@@ -241,9 +251,11 @@ export function GuidanceScreen({
   }, [
     bookId,
     bookItemId,
+    busyOnExternalMission,
     destination,
     effectiveKind,
     endpoint,
+    externalRobotActivity?.stepName,
     facilityId,
     initialQuery,
     recordInteraction,
@@ -258,6 +270,7 @@ export function GuidanceScreen({
     if (
       activeSession ||
       busy ||
+      busyOnExternalMission ||
       !endpointLoaded ||
       !endpoint ||
       !destination ||
@@ -272,6 +285,7 @@ export function GuidanceScreen({
   }, [
     activeSession,
     busy,
+    busyOnExternalMission,
     destination,
     endpoint,
     endpointLoaded,
@@ -309,6 +323,7 @@ export function GuidanceScreen({
 
   const startDisabled = Boolean(
     busy ||
+      busyOnExternalMission ||
       activeSession ||
       !endpointLoaded ||
       !endpoint ||

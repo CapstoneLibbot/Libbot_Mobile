@@ -44,6 +44,7 @@ export function IdleAttractScreen({
   const { isConnected } = useNetworkStatus();
   const { isTablet, isNarrowHeight, insets } = useResponsiveLayout();
   const robotUI = useGlobalRobotUI();
+  const isMissionBusy = robotUI.mode === "BUSY_ON_MISSION";
 
   const robotFaceRef = useRef<RobotFaceRef>(null);
   const isNavigatingRef = useRef(false);
@@ -52,6 +53,7 @@ export function IdleAttractScreen({
   // Voice Coordinator: điều phối nhả/nhận mic giữa Vosk và Voice Agent có buffer an toàn
   const voice = useKioskVoiceCoordinator({
     isConnected,
+    isBusy: isMissionBusy,
     onRecordInteraction: recordInteraction,
   });
 
@@ -200,16 +202,18 @@ export function IdleAttractScreen({
       {/* Independent Voice FAB (Bottom-Right, Safe Area aware) */}
       <Pressable
         onPress={voice.openManualVoice}
+        disabled={isMissionBusy}
         style={({ pressed }) => [
           styles.voiceFabButton,
           {
             bottom: voiceFabBottom,
             right: voiceFabRight,
-            opacity: pressed ? 0.88 : 1,
+            opacity: isMissionBusy ? 0.4 : pressed ? 0.88 : 1,
           },
         ]}
         accessibilityRole="button"
-        accessibilityLabel="Trò chuyện với robot"
+        accessibilityState={{ disabled: isMissionBusy }}
+        accessibilityLabel={isMissionBusy ? "Robot đang làm nhiệm vụ" : "Trò chuyện với robot"}
       >
         <Mic
           color={colors.surface}

@@ -1,42 +1,20 @@
 import { z } from "zod";
 import { env } from "@/config/env";
-import { kioskTimeoutConfig } from "@/core/config/kioskTimeoutConfig";
+import { mobileIdleConfig } from "@/core/config/mobileIdleConfig";
 
 export const appSettingsSchema = z.object({
-  apiBaseUrl: z
+  serverUrl: z
     .string()
     .trim()
-    .min(1, "Vui lòng nhập API Base URL")
+    .min(1, "Vui lòng nhập địa chỉ máy chủ")
     .refine(
       (val) => /^https?:\/\//i.test(val),
-      "API Base URL phải bắt đầu bằng http:// hoặc https://",
+      "Địa chỉ máy chủ phải bắt đầu bằng http:// hoặc https://",
     )
-    .transform((val) => val.replace(/\/+$/, "")),
-  signalRUrl: z
-    .string()
-    .trim()
-    .min(1, "Vui lòng nhập SignalR URL")
-    .refine(
-      (val) => /^https?:\/\//i.test(val),
-      "SignalR URL phải bắt đầu bằng http:// hoặc https://",
-    )
-    .transform((val) => val.replace(/\/+$/, "")),
-  voiceWsUrl: z
-    .string()
-    .trim()
-    .min(1, "Vui lòng nhập Voice Agent WebSocket URL")
-    .refine(
-      (val) => /^wss?:\/\//i.test(val),
-      "Voice Agent URL phải bắt đầu bằng ws:// hoặc wss://",
-    )
-    .transform((val) => val.replace(/\/+$/, "")),
-  voiceKioskId: z
-    .string()
-    .trim()
-    .min(1, "Vui lòng nhập Voice Kiosk ID"),
+    .transform((val) => val.replace(/\/+$/, "").replace(/\/api$/i, "")),
 
   // Cấu hình thời gian chờ & tương tác (giây)
-  kioskIdleSeconds: z.coerce
+  mobileIdleSeconds: z.coerce
     .number()
     .positive("Thời gian chờ phải lớn hơn 0")
     .min(5, "Tối thiểu 5 giây")
@@ -83,13 +61,10 @@ export interface ConnectionTestResult {
 
 export function getDefaultSettings(): AppSettings {
   return {
-    apiBaseUrl: (env.apiBaseUrl || "").replace(/\/+$/, ""),
-    signalRUrl: (env.signalRUrl || "").replace(/\/+$/, ""),
-    voiceWsUrl: (env.voiceWsUrl || "").replace(/\/+$/, ""),
-    voiceKioskId: env.voiceKioskId || "libot-kiosk-01",
-    kioskIdleSeconds: kioskTimeoutConfig.kioskIdleSeconds ?? 60,
-    voiceModalInactivitySeconds: kioskTimeoutConfig.voiceModalInactivitySeconds ?? 60,
-    voiceResponseTimeoutSeconds: kioskTimeoutConfig.voiceResponseTimeoutSeconds ?? 30,
-    feedbackIdleSeconds: kioskTimeoutConfig.feedbackIdleSeconds ?? 45,
+    serverUrl: (env.serverUrl || "").replace(/\/+$/, ""),
+    mobileIdleSeconds: mobileIdleConfig.mobileIdleSeconds ?? 60,
+    voiceModalInactivitySeconds: mobileIdleConfig.voiceModalInactivitySeconds ?? 60,
+    voiceResponseTimeoutSeconds: mobileIdleConfig.voiceResponseTimeoutSeconds ?? 30,
+    feedbackIdleSeconds: mobileIdleConfig.feedbackIdleSeconds ?? 45,
   };
 }

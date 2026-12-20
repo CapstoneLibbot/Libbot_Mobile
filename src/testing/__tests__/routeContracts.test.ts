@@ -9,13 +9,13 @@ export interface MockRouter {
 export function createSearchRouteHandlers(router: MockRouter) {
   return {
     onSelectBook: (bookId: string) => {
-      router.push(`/(kiosk)/catalog/${bookId}`);
+      router.push(`/(mobile)/books/${bookId}`);
     },
     onStartGuidance: (jobId: string) => {
-      router.push(`/(kiosk)/guidance/${jobId}`);
+      router.push(`/(mobile)/guidance/${jobId}`);
     },
     onBackToIdle: () => {
-      router.replace("/(kiosk)/idle");
+      router.replace("/(mobile)/idle");
     },
   };
 }
@@ -26,10 +26,10 @@ export function createCatalogDetailRouteHandlers(router: MockRouter) {
       router.back();
     },
     onOpenFacility: (facilityId: string) => {
-      router.push(`/(kiosk)/facilities/${facilityId}`);
+      router.push(`/(mobile)/facilities/${facilityId}`);
     },
     onStartGuidance: (jobId: string) => {
-      router.push(`/(kiosk)/guidance/${jobId}`);
+      router.push(`/(mobile)/guidance/${jobId}`);
     },
   };
 }
@@ -37,10 +37,10 @@ export function createCatalogDetailRouteHandlers(router: MockRouter) {
 export function createFacilitiesListRouteHandlers(router: MockRouter) {
   return {
     onSelectFacility: (facilityId: string) => {
-      router.push(`/(kiosk)/facilities/${facilityId}`);
+      router.push(`/(mobile)/facilities/${facilityId}`);
     },
     onBackToIdle: () => {
-      router.replace("/(kiosk)/idle");
+      router.replace("/(mobile)/idle");
     },
   };
 }
@@ -56,10 +56,10 @@ export function createFacilityDetailRouteHandlers(router: MockRouter) {
 export function createGuidanceRouteHandlers(router: MockRouter) {
   return {
     onGoToFeedback: (jobId: string) => {
-      router.push(`/(kiosk)/feedback/${jobId}`);
+      router.push(`/(mobile)/feedback/${jobId}`);
     },
     onBackToSearch: () => {
-      router.replace("/(kiosk)/search");
+      router.replace("/(mobile)/search");
     },
   };
 }
@@ -67,10 +67,10 @@ export function createGuidanceRouteHandlers(router: MockRouter) {
 export function createFeedbackRouteHandlers(router: MockRouter) {
   return {
     onComplete: () => {
-      router.replace("/(kiosk)/idle");
+      router.replace("/(mobile)/idle");
     },
     onSkip: () => {
-      router.replace("/(kiosk)/idle");
+      router.replace("/(mobile)/idle");
     },
   };
 }
@@ -78,13 +78,13 @@ export function createFeedbackRouteHandlers(router: MockRouter) {
 export function createIdleRouteHandlers(router: MockRouter) {
   return {
     onNavigateToSearch: () => {
-      router.push("/(kiosk)/search");
+      router.push("/(mobile)/search");
     },
     onNavigateToFacilities: () => {
-      router.push("/(kiosk)/facilities");
+      router.push("/(mobile)/facilities");
     },
     onNavigateToSettings: () => {
-      router.push("/(kiosk)/settings");
+      router.push("/(mobile)/settings");
     },
   };
 }
@@ -101,21 +101,21 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createSearchRouteHandlers(router);
       handlers.onSelectBook("b-clean-arch");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/catalog/b-clean-arch");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/books/b-clean-arch");
     });
 
     it("navigates directly to guidance when quick job starts", () => {
       const router = createMockRouter();
       const handlers = createSearchRouteHandlers(router);
       handlers.onStartGuidance("job-123");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/guidance/job-123");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/guidance/job-123");
     });
 
     it("replaces route with idle on back button", () => {
       const router = createMockRouter();
       const handlers = createSearchRouteHandlers(router);
       handlers.onBackToIdle();
-      expect(router.replace).toHaveBeenCalledWith("/(kiosk)/idle");
+      expect(router.replace).toHaveBeenCalledWith("/(mobile)/idle");
     });
   });
 
@@ -131,14 +131,14 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createCatalogDetailRouteHandlers(router);
       handlers.onOpenFacility("fac-shelf-a");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/facilities/fac-shelf-a");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/facilities/fac-shelf-a");
     });
 
     it("navigates to guidance route with created job ID", () => {
       const router = createMockRouter();
       const handlers = createCatalogDetailRouteHandlers(router);
       handlers.onStartGuidance("m-456");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/guidance/m-456");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/guidance/m-456");
     });
   });
 
@@ -147,14 +147,14 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createFacilitiesListRouteHandlers(router);
       handlers.onSelectFacility("fac-read-1");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/facilities/fac-read-1");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/facilities/fac-read-1");
     });
 
     it("replaces route with idle on back", () => {
       const router = createMockRouter();
       const handlers = createFacilitiesListRouteHandlers(router);
       handlers.onBackToIdle();
-      expect(router.replace).toHaveBeenCalledWith("/(kiosk)/idle");
+      expect(router.replace).toHaveBeenCalledWith("/(mobile)/idle");
     });
   });
 
@@ -172,14 +172,14 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createGuidanceRouteHandlers(router);
       handlers.onGoToFeedback("m-arrival-789");
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/feedback/m-arrival-789");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/feedback/m-arrival-789");
     });
 
     it("replaces route with search on cancel or abort", () => {
       const router = createMockRouter();
       const handlers = createGuidanceRouteHandlers(router);
       handlers.onBackToSearch();
-      expect(router.replace).toHaveBeenCalledWith("/(kiosk)/search");
+      expect(router.replace).toHaveBeenCalledWith("/(mobile)/search");
     });
   });
 
@@ -188,14 +188,14 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createFeedbackRouteHandlers(router);
       handlers.onComplete();
-      expect(router.replace).toHaveBeenCalledWith("/(kiosk)/idle");
+      expect(router.replace).toHaveBeenCalledWith("/(mobile)/idle");
     });
 
     it("replaces route with idle on skip", () => {
       const router = createMockRouter();
       const handlers = createFeedbackRouteHandlers(router);
       handlers.onSkip();
-      expect(router.replace).toHaveBeenCalledWith("/(kiosk)/idle");
+      expect(router.replace).toHaveBeenCalledWith("/(mobile)/idle");
     });
   });
 
@@ -204,21 +204,21 @@ describe("Route Adapter Contract Specifications", () => {
       const router = createMockRouter();
       const handlers = createIdleRouteHandlers(router);
       handlers.onNavigateToSearch();
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/search");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/search");
     });
 
     it("navigates to facilities on facilities action", () => {
       const router = createMockRouter();
       const handlers = createIdleRouteHandlers(router);
       handlers.onNavigateToFacilities();
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/facilities");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/facilities");
     });
 
     it("navigates to settings on settings action", () => {
       const router = createMockRouter();
       const handlers = createIdleRouteHandlers(router);
       handlers.onNavigateToSettings();
-      expect(router.push).toHaveBeenCalledWith("/(kiosk)/settings");
+      expect(router.push).toHaveBeenCalledWith("/(mobile)/settings");
     });
   });
 });

@@ -29,10 +29,12 @@ export type VoiceNativeEvent = {
   books?: VoiceBookResult[];
   locations?: VoiceLocationResult[];
   jobId?: string;
+  workflowCode?: string;
   guidanceKind?: GuidanceKind;
   startStatus?: "ACCEPTED" | "FAILED";
   destinationId?: string;
   destinationName?: string;
+  robotId?: string;
   execution_mode?: string;
   runtimeId?: string;
 };
@@ -44,12 +46,18 @@ export interface VoiceBookResult {
   bookId: string;
   title: string;
   author: string;
+  floorName?: string | null;
+  shelfName?: string | null;
+  levelNumber?: number | null;
+  guidanceStatus?: string | null;
   canGuide: boolean;
 }
 
 export interface VoiceLocationResult {
   endpointId: string;
   name: string;
+  floorName?: string | null;
+  guidanceStatus?: string | null;
   canGuide: boolean;
 }
 
@@ -59,7 +67,7 @@ export interface VoiceAudioNativeModule {
     listener: (event: VoiceNativeEvent) => void,
   ): { remove(): void };
   warmup(): Promise<void>;
-  connect(url: string, deviceId: string): Promise<void>;
+  connect(url: string, deviceId: string, robotId?: string): Promise<void>;
   disconnect(): Promise<void>;
   speakGreeting(text: string): Promise<void>;
   speakAnnouncement(text: string): Promise<void>;

@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { appQueryClient } from "@/core/providers/QueryProvider";
 import { queryKeys } from "@/core/state";
-import { bookGuidanceApi, type NavigationEndpoint } from "../api/bookGuidance.api";
+import { mobileApi } from "@/services/api/mobileApi";
+import type { NavigationEndpoint } from "../types/guidance.types";
 import type { GuidanceMapEndpoint, GuidanceMapZone } from "../types/guidance.types";
-import type { GazeboMapMetadata } from "../utils/gazeboMapCoordinates";
+import type { LibraryMapMetadata } from "../utils/libraryMapCoordinates";
 
 const MAP_STALE_TIME_MS = 5 * 60_000;
 
-/** Pre-seeds React Query endpoint cache from book/facility detail payloads so GuidanceScreen avoids re-fetching. */
 export function seedEndpointQueryCache(endpoint?: {
   endpointId: string;
   mapId?: string;
@@ -30,7 +30,7 @@ export function seedEndpointQueryCache(endpoint?: {
 }
 
 export interface RobotMapOverlays {
-  mapMetadata: GazeboMapMetadata | null;
+  mapMetadata: LibraryMapMetadata | null;
   mapEndpoints: GuidanceMapEndpoint[];
   mapZones: GuidanceMapZone[];
   mapError: string | null;
@@ -43,93 +43,59 @@ export interface RobotMapOverlayOptions {
   runtimeActiveMapId?: string | null;
 }
 
-/** Loads the same map and map-scoped overlays via React Query cache for every Mobile map surface. */
+/** Loads robot context (endpoints/zones) + cached map occupancy grid once per activeMapId. */
 export function useRobotMapOverlays(
-  selectedEndpointId?: string | null,
+  _selectedEndpointId?: string | null,
   requestedMapId?: string | null,
   options?: RobotMapOverlayOptions,
 ): RobotMapOverlays {
   const includeZones = options?.includeZones ?? true;
   const runtimeActiveMapId = options?.runtimeActiveMapId ?? null;
-  const needLatestFallback = !requestedMapId && !runtimeActiveMapId;
 
-  const latestMapQuery = useQuery({
-    queryKey: queryKeys.maps.latest(),
-    queryFn: () => bookGuidanceApi.getLatestRobotMap(),
-    enabled: needLatestFallback,
-    staleTime: MAP_STALE_TIME_MS,
-  });
-
-  const selectedEndpointQuery = useQuery({
-    queryKey: queryKeys.endpoints.detail(selectedEndpointId ?? ""),
-    queryFn: () => bookGuidanceApi.getEndpoint(selectedEndpointId!),
-    enabled: Boolean(!requestedMapId && selectedEndpointId),
-    staleTime: MAP_STALE_TIME_MS,
+  const contextQuery = useQuery({
+    queryKey: ["mobile", "context"] as const,
+    queryFn: () => mobileApi.getContext(),
+    staleTime: 60_000,
   });
 
   const targetMapId =
     requestedMapId ||
-    selectedEndpointQuery.data?.mapId ||
     runtimeActiveMapId ||
-    latestMapQuery.data?.id ||
+    contextQuery.data?.activeMapId ||
     null;
 
   const mapQuery = useQuery({
     queryKey: queryKeys.maps.detail(targetMapId ?? ""),
-    queryFn: async () => {
-      const nextMap = await bookGuidanceApi.getRobotMap(targetMapId!);
-      if (nextMap) return nextMap;
-      const fallbackId = latestMapQuery.data?.id;
-      if (fallbackId && fallbackId !== targetMapId) {
-        return bookGuidanceApi.getRobotMap(fallbackId);
-      }
-      return null;
-    },
+    queryFn: () => mobileApi.getMapGrid(targetMapId!),
     enabled: Boolean(targetMapId),
     staleTime: MAP_STALE_TIME_MS,
   });
 
-  const resolvedMapId = mapQuery.data?.id ?? targetMapId;
+  const mapEndpoints =
+    contextQuery.data && (!targetMapId || contextQuery.data.activeMapId === targetMapId)
+      ? mobileApi.mapContextEndpoints(contextQuery.data)
+      : [];
 
-  const endpointsQuery = useQuery({
-    queryKey: queryKeys.maps.endpoints(resolvedMapId ?? ""),
-    queryFn: async () => {
-      const items = await bookGuidanceApi.getMapEndpoints(resolvedMapId!);
-      return items.filter((endpoint) => endpoint.isActive);
-    },
-    enabled: Boolean(resolvedMapId),
-    staleTime: MAP_STALE_TIME_MS,
-  });
-
-  const zonesQuery = useQuery({
-    queryKey: queryKeys.maps.zones(resolvedMapId ?? ""),
-    queryFn: async () => {
-      const items = await bookGuidanceApi.getMapZones(resolvedMapId!);
-      return items.filter((zone) => zone.isActive);
-    },
-    enabled: Boolean(resolvedMapId && includeZones),
-    staleTime: MAP_STALE_TIME_MS,
-  });
+  const mapZones =
+    includeZones && contextQuery.data && (!targetMapId || contextQuery.data.activeMapId === targetMapId)
+      ? (contextQuery.data.zones ?? [])
+      : [];
 
   let mapError: string | null = null;
-  if (needLatestFallback && !latestMapQuery.isLoading && !latestMapQuery.data && !targetMapId) {
-    mapError = latestMapQuery.isError
-      ? "Không tải được map robot mới nhất từ BE."
-      : "BE chưa có map robot đã lưu trong database.";
+  if (contextQuery.isError) {
+    mapError = "Không tải được thông tin bản đồ từ máy chủ.";
   } else if (mapQuery.isError) {
-    mapError = "Không tải được map robot mới nhất từ BE.";
+    mapError = "Không tải được ảnh bản đồ từ máy chủ.";
   } else if (targetMapId && mapQuery.isFetched && !mapQuery.data) {
-    mapError = requestedMapId
-      ? "Dữ liệu map của khu vực không hợp lệ."
-      : "Dữ liệu map mới nhất không hợp lệ; đang giữ map đã tải trước đó.";
+    mapError = "Dữ liệu bản đồ không hợp lệ.";
   }
 
   return {
     mapMetadata: mapQuery.data ?? null,
-    mapEndpoints: endpointsQuery.data ?? [],
-    mapZones: includeZones ? (zonesQuery.data ?? []) : [],
+    mapEndpoints,
+    mapZones,
     mapError,
-    endpointsError: endpointsQuery.isError ? "Không tải được các endpoint trên map này." : null,
-    zonesError: includeZones && zonesQuery.isError ? "Không tải được các zone trên map này." : null,
+    endpointsError: contextQuery.isError ? "Không tải được các điểm trên bản đồ." : null,
+    zonesError: includeZones && contextQuery.isError ? "Không tải được vùng trên bản đồ." : null,
   };
 }

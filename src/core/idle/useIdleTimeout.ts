@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { kioskTimeoutConfig } from "../config/kioskTimeoutConfig";
-import { useKioskStore } from "../state/kioskStore";
+import { mobileIdleConfig } from "../config/mobileIdleConfig";
+import { useMobileStore } from "../state/mobileStore";
 
 export function shouldResetOnIdle(
   activeJobId: string | null,
@@ -30,15 +30,15 @@ export function useIdleTimeout(options: UseIdleTimeoutOptions = {}): void {
     enabled = true,
   } = options;
 
-  const resetKioskSession = useKioskStore((state) => state.resetKioskSession);
+  const resetMobileSession = useMobileStore((state) => state.resetMobileSession);
 
   useEffect(() => {
     if (!enabled) return;
 
     const interval = setInterval(() => {
-      const state = useKioskStore.getState();
+      const state = useMobileStore.getState();
       const currentTimeoutSeconds =
-        timeoutSeconds ?? kioskTimeoutConfig.kioskIdleSeconds;
+        timeoutSeconds ?? mobileIdleConfig.mobileIdleSeconds;
       const timeoutMs = currentTimeoutSeconds * 1000;
       const elapsed = Date.now() - state.lastInteractionAt;
 
@@ -55,12 +55,12 @@ export function useIdleTimeout(options: UseIdleTimeoutOptions = {}): void {
             `[useIdleTimeout] Inactivity detected: ${Math.round(elapsed / 1000)}s >= ${currentTimeoutSeconds}s (voiceActive=${state.isVoiceActive}, activeJob=${state.activeJobId || "none"}). Resetting kiosk session.`,
           );
         }
-        resetKioskSession();
+        resetMobileSession();
         onTimeout?.();
       }
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [enabled, timeoutSeconds, resetKioskSession, onTimeout]);
+  }, [enabled, timeoutSeconds, resetMobileSession, onTimeout]);
 }
 

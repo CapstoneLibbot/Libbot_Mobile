@@ -11,6 +11,7 @@ export default defineConfig({
       "@/services": path.resolve(__dirname, "./src/services"),
       "@/shared": path.resolve(__dirname, "./src/shared"),
       "@/testing": path.resolve(__dirname, "./src/testing"),
+      "expo-secure-store": path.resolve(__dirname, "./src/testing/fakes/mockExpoSecureStore.ts"),
     },
   },
   test: {

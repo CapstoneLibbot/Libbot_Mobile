@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import { MockFeedbackRepository } from "@/testing/fakes/mockFeedbackRepository";
 import { HttpFeedbackRepository } from "../api/feedback.api";
 import { apiClient } from "@/services/api/client";
@@ -24,10 +24,10 @@ describe("Feedback Submission and Kiosk Session Reset", () => {
   });
 
   it("submits rating and resets kiosk session state upon completion", async () => {
-    const store = useKioskStore.getState();
+    const store = useMobileStore.getState();
     store.setActiveJobId("job-done-123");
     store.setSelectedFacilityId("fac-shelf-a");
-    const previousSessionId = store.kioskSessionId;
+    const previousSessionId = store.mobileSessionId;
 
     const result = await repository.submitFeedback({
       jobId: "job-done-123", guidanceKind: "BOOK_GUIDANCE", terminalStatus: "COMPLETED",
@@ -39,25 +39,25 @@ describe("Feedback Submission and Kiosk Session Reset", () => {
     expect(result.success).toBe(true);
 
     // Kiosk state reset action
-    useKioskStore.getState().resetKioskSession();
+    useMobileStore.getState().resetMobileSession();
 
-    const currentState = useKioskStore.getState();
+    const currentState = useMobileStore.getState();
     expect(currentState.activeJobId).toBeNull();
     expect(currentState.selectedFacilityId).toBeNull();
-    expect(currentState.kioskSessionId).not.toBe(previousSessionId);
+    expect(currentState.mobileSessionId).not.toBe(previousSessionId);
   });
 
   it("resets kiosk session state when user skips feedback", () => {
-    const store = useKioskStore.getState();
+    const store = useMobileStore.getState();
     store.setActiveJobId("job-skipped-456");
-    const oldSessionId = store.kioskSessionId;
+    const oldSessionId = store.mobileSessionId;
 
     // Simulate skip action
-    useKioskStore.getState().resetKioskSession();
+    useMobileStore.getState().resetMobileSession();
 
-    const stateAfterSkip = useKioskStore.getState();
+    const stateAfterSkip = useMobileStore.getState();
     expect(stateAfterSkip.activeJobId).toBeNull();
-    expect(stateAfterSkip.kioskSessionId).not.toBe(oldSessionId);
+    expect(stateAfterSkip.mobileSessionId).not.toBe(oldSessionId);
   });
 
   describe("HttpFeedbackRepository Resilience", () => {
@@ -100,12 +100,12 @@ describe("Feedback Submission and Kiosk Session Reset", () => {
 
   describe("Feedback Screen Inactivity Lifecycle", () => {
     it("updates lastInteractionAt when user touches ratings or inputs comment", () => {
-      const store = useKioskStore.getState();
+      const store = useMobileStore.getState();
       const initialTime = store.lastInteractionAt;
 
       // Simulate user interacting on feedback screen
       store.recordInteraction();
-      const afterInteractionTime = useKioskStore.getState().lastInteractionAt;
+      const afterInteractionTime = useMobileStore.getState().lastInteractionAt;
       expect(afterInteractionTime).toBeGreaterThanOrEqual(initialTime);
     });
   });

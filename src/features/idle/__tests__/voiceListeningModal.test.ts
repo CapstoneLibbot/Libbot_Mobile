@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import {
   computeVoiceModalLayout,
   DEFAULT_LIBOT_GREETING,
@@ -186,10 +186,10 @@ describe("VoiceListeningModal UI/UX Specifications Contract", () => {
       const stop = vi.fn();
       const onClose = vi.fn();
       const recordInteraction = vi.fn();
-      const store = useKioskStore.getState();
+      const store = useMobileStore.getState();
 
       store.setVoiceActive(true);
-      expect(useKioskStore.getState().isVoiceActive).toBe(true);
+      expect(useMobileStore.getState().isVoiceActive).toBe(true);
 
       const handleClose = () => {
         stop();
@@ -202,7 +202,7 @@ describe("VoiceListeningModal UI/UX Specifications Contract", () => {
       handleClose();
 
       expect(stop).toHaveBeenCalledTimes(1);
-      expect(useKioskStore.getState().isVoiceActive).toBe(false);
+      expect(useMobileStore.getState().isVoiceActive).toBe(false);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
       expect(onClose).toHaveBeenCalledTimes(1);
     });

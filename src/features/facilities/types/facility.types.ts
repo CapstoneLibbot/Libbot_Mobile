@@ -1,3 +1,5 @@
+import type { GuidanceEligibilityStatus } from "@/services/api/mobileApi";
+
 export type FacilityType = "ENDPOINT";
 
 export interface FacilitySearchItem {
@@ -6,6 +8,12 @@ export interface FacilitySearchItem {
   type: FacilityType;
   mapId: string;
   mapName: string;
+  floorId?: string;
+  floorName?: string;
+  endpointId?: string;
+  isCurrentFloor?: boolean;
+  guidanceStatus?: GuidanceEligibilityStatus;
+  canGuide?: boolean;
 }
 
 export interface FacilityEndpoint {
@@ -35,6 +43,8 @@ export interface FacilitySearchFilter {
   query?: string;
   type?: FacilityType;
   mapId?: string;
+  floorId?: string;
+  onlyCurrentFloor?: boolean;
 }
 
 export interface FacilitySearchPage {

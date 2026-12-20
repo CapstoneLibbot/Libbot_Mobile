@@ -1,17 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
-import { useKioskStore } from "@/core/state";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { useMobileStore } from "@/core/state";
 import {
   AppEmptyState,
   AppErrorState,
   AppHeader,
   AppInput,
   AppLoading,
+  AppText,
 } from "@/shared/ui";
 import { useDebounce } from "@/shared/lib";
 import { useResponsiveLayout } from "@/shared/layout";
-import { colors, spacing } from "@/shared/theme";
-import { useRobotRuntimeTelemetry } from "@/features/guidance/hooks/useRobotRuntimeTelemetry";
+import { colors, radius, spacing } from "@/shared/theme";
 import { useInfiniteFacilities } from "../hooks/useFacilities";
 import { FacilityCardItem } from "../components/FacilityCardItem";
 import type { FacilitySearchItem } from "../types/facility.types";
@@ -29,14 +29,10 @@ export function FacilitySearchScreen({
 }: FacilitySearchScreenProps): React.ReactElement {
   const { insets, isCompactWidth, isExpandedWidth, tokens } =
     useResponsiveLayout();
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
   const [searchInput, setSearchInput] = useState("");
+  const [onlyCurrentFloor, setOnlyCurrentFloor] = useState(true);
   const query = useDebounce(searchInput, 300);
-  const { runtime } = useRobotRuntimeTelemetry("real");
-  const activeMapId =
-    runtime?.connected && !runtime.stale
-      ? (runtime.telemetry?.activeMapId ?? undefined)
-      : undefined;
   const {
     data,
     isLoading,
@@ -46,7 +42,7 @@ export function FacilitySearchScreen({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useInfiniteFacilities({ query, mapId: activeMapId });
+  } = useInfiniteFacilities({ query, onlyCurrentFloor });
   const facilities = useMemo(
     () => data?.pages.flatMap((page) => page.items) ?? [],
     [data?.pages],
@@ -99,6 +95,42 @@ export function FacilitySearchScreen({
           placeholder="Nhập tên địa điểm..."
           onClear={() => setSearchInput("")}
         />
+        <View style={styles.filterRow}>
+          <Pressable
+            onPress={() => {
+              recordInteraction();
+              setOnlyCurrentFloor(true);
+            }}
+            style={[
+              styles.filterChip,
+              onlyCurrentFloor && styles.filterChipActive,
+            ]}
+          >
+            <AppText
+              variant="caption"
+              color={onlyCurrentFloor ? colors.surface : colors.textSecondary}
+            >
+              Trên tầng này
+            </AppText>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              recordInteraction();
+              setOnlyCurrentFloor(false);
+            }}
+            style={[
+              styles.filterChip,
+              !onlyCurrentFloor && styles.filterChipActive,
+            ]}
+          >
+            <AppText
+              variant="caption"
+              color={!onlyCurrentFloor ? colors.surface : colors.textSecondary}
+            >
+              Tất cả các tầng
+            </AppText>
+          </Pressable>
+        </View>
       </View>
 
       <View
@@ -207,5 +239,22 @@ const styles = StyleSheet.create({
   },
   columns: {
     gap: spacing.md,
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  filterChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surfaceAlt,
+  },
+  filterChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
 });

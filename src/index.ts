@@ -1,1 +1,1 @@
-export * from "./core/state/kioskStore";
+export * from "./core/state/mobileStore";

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { speakAnnouncement } from "voice-audio";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import { signalRClient } from "@/platform/realtime";
-import { bookGuidanceApi } from "../api/bookGuidance.api";
+import { mobileAuthService } from "@/services/auth/mobileAuthService";
 import {
   type ExternalRobotActivity,
   mapStepToRobotUI,
@@ -23,15 +23,15 @@ function isTerminalStatus(raw?: string | null): boolean {
 }
 
 /**
- * Mount once in KioskLayout to sync SignalR job & telemetry events into kioskStore
+ * Mount once in KioskLayout to sync SignalR job & telemetry events into mobileStore
  * and automatically speak SPEAKER_TTS notifications for external workflows.
  */
 export function useGlobalRobotActivitySync(): void {
-  const activeGuidanceJobId = useKioskStore(
+  const activeGuidanceJobId = useMobileStore(
     (state) => state.activeGuidanceSession?.jobId ?? state.activeJobId,
   );
   const activeGuidanceJobIdRef = useRef<string | null>(activeGuidanceJobId);
-  const setExternalRobotActivity = useKioskStore(
+  const setExternalRobotActivity = useMobileStore(
     (state) => state.setExternalRobotActivity,
   );
   const spokenKeysRef = useRef<Set<string>>(new Set());
@@ -40,7 +40,7 @@ export function useGlobalRobotActivitySync(): void {
   useEffect(() => {
     activeGuidanceJobIdRef.current = activeGuidanceJobId;
     if (!activeGuidanceJobId) return;
-    const curr = useKioskStore.getState().externalRobotActivity;
+    const curr = useMobileStore.getState().externalRobotActivity;
     if (
       curr &&
       (curr.jobId === activeGuidanceJobId || curr.jobId.startsWith(TELEMETRY_GOAL_PREFIX))
@@ -51,12 +51,13 @@ export function useGlobalRobotActivitySync(): void {
 
   useEffect(() => {
     let mounted = true;
-    void signalRClient
-      .subscribeRuntime("real")
-      .catch(() => signalRClient.connect().catch(() => {}));
+    void mobileAuthService.getRobotId().then((robotId) => {
+      if (!mounted || !robotId) return;
+      void signalRClient.subscribeRobot(robotId).catch(() => {});
+    });
 
     const clearIfMatching = (jobId: string) => {
-      const curr = useKioskStore.getState().externalRobotActivity;
+      const curr = useMobileStore.getState().externalRobotActivity;
       if (curr?.jobId === jobId) {
         setExternalRobotActivity(null);
       }
@@ -116,10 +117,18 @@ export function useGlobalRobotActivitySync(): void {
 
       const rawMessage =
         result && typeof result.message === "string" ? result.message.trim() : null;
+      const rawStepName =
+        payload.currentStepName != null
+          ? String(payload.currentStepName).trim()
+          : payload.currentStep != null
+            ? String(payload.currentStep).trim()
+            : "";
+      const stepName = rawStepName && !/^\d+$/.test(rawStepName) ? rawStepName : null;
+
       setExternalRobotActivity({
         jobId: payload.jobId,
         status: statusUpper || "RUNNING",
-        stepName: payload.currentStepName ?? payload.currentStep ?? null,
+        stepName,
         stepType,
         lastMessage: rawMessage,
         updatedAt: Date.now(),
@@ -138,7 +147,7 @@ export function useGlobalRobotActivitySync(): void {
         return;
       }
 
-      const curr = useKioskStore.getState().externalRobotActivity;
+      const curr = useMobileStore.getState().externalRobotActivity;
       if (!curr || curr.jobId !== payload.jobId || curr.jobId.startsWith(TELEMETRY_GOAL_PREFIX)) {
         setExternalRobotActivity({
           jobId: payload.jobId,
@@ -169,25 +178,16 @@ export function useGlobalRobotActivitySync(): void {
       });
     });
 
-    const syncFromTelemetry = (snapshot: {
-      id: string;
-      connected: boolean;
-      stale: boolean;
-      telemetry?: {
-        activeGoalId?: string | null;
-        navigationState?: string;
-      } | null;
-    }) => {
+    const unsubTel = signalRClient.on("RobotTelemetryUpdated", (payload) => {
       if (!mounted) return;
-      if (snapshot.id.toLowerCase() !== "real") return;
       if (activeGuidanceJobIdRef.current) return;
 
-      const curr = useKioskStore.getState().externalRobotActivity;
-      const goalId = snapshot.telemetry?.activeGoalId;
-      const navState = (snapshot.telemetry?.navigationState ?? "").toUpperCase();
+      const curr = useMobileStore.getState().externalRobotActivity;
+      const goalId = payload.currentJobId ?? null;
+      const navState = (payload.navigationState ?? "").toUpperCase();
+      const connected = payload.isConnected !== false;
       const navigating = Boolean(
-        snapshot.connected &&
-          !snapshot.stale &&
+        connected &&
           (goalId || navState === "NAVIGATING" || navState === "SENDING"),
       );
 
@@ -203,72 +203,20 @@ export function useGlobalRobotActivitySync(): void {
       } else if (!navigating && curr?.jobId.startsWith(TELEMETRY_GOAL_PREFIX)) {
         setExternalRobotActivity(null);
       }
-    };
-
-    const unsubTel = signalRClient.on("RobotTelemetryUpdated", syncFromTelemetry);
-    const unsubConn = signalRClient.on("RuntimeConnectionChanged", syncFromTelemetry);
-
-    const pollTimer = setInterval(() => {
-      if (!mounted) return;
-      const curr = useKioskStore.getState().externalRobotActivity;
-      if (curr && !curr.jobId.startsWith(TELEMETRY_GOAL_PREFIX)) {
-        if (isOwnGuidanceJob(curr.jobId)) {
-          setExternalRobotActivity(null);
-          return;
-        }
-        void bookGuidanceApi
-          .getExecution(curr.jobId)
-          .then((exec) => {
-            if (!mounted) return;
-            if (isTerminalStatus(exec.status)) {
-              clearIfMatching(curr.jobId);
-            } else {
-              const stepName =
-                (exec as { currentStepName?: string | null }).currentStepName ??
-                exec.currentStep ??
-                curr.stepName;
-              if (stepName || exec.currentStepType) {
-                setExternalRobotActivity({
-                  jobId: curr.jobId,
-                  status: String(exec.status ?? curr.status).toUpperCase(),
-                  stepName,
-                  stepType: exec.currentStepType?.toUpperCase() ?? curr.stepType,
-                  lastMessage: curr.lastMessage,
-                  updatedAt: Date.now(),
-                });
-              }
-            }
-          })
-          .catch(() => {});
-        return;
-      }
-
-      if (!activeGuidanceJobIdRef.current) {
-        void bookGuidanceApi
-          .getRuntimes()
-          .then((runtimes) => {
-            const real = runtimes.find((r) => r.id.toLowerCase() === "real");
-            if (real) syncFromTelemetry(real);
-          })
-          .catch(() => {});
-      }
-    }, 4000);
+    });
 
     return () => {
       mounted = false;
-      clearInterval(pollTimer);
       unsubStep();
       unsubStatus();
       unsubAutoCharge();
       unsubTel();
-      unsubConn();
-      void signalRClient.unsubscribeRuntime("real").catch(() => {});
     };
   }, [setExternalRobotActivity]);
 }
 
 export function useGlobalRobotActivity(): ExternalRobotActivity | null {
-  return useKioskStore((state) => state.externalRobotActivity);
+  return useMobileStore((state) => state.externalRobotActivity);
 }
 
 export function useGlobalRobotUI() {

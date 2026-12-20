@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useKioskStore } from "@/core/state";
-import { kioskTimeoutConfig } from "@/core/config";
+import { useMobileStore } from "@/core/state";
+import { mobileIdleConfig } from "@/core/config";
 import {
   AppButton,
   AppCard,
@@ -40,9 +40,9 @@ export function FeedbackScreen({
   onSkip,
 }: FeedbackScreenProps): React.ReactElement {
   const { isCompact, isNarrowHeight, insets } = useResponsiveLayout();
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const resetKioskSession = useKioskStore((state) => state.resetKioskSession);
-  const lastInteractionAt = useKioskStore((state) => state.lastInteractionAt);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
+  const resetMobileSession = useMobileStore((state) => state.resetMobileSession);
+  const lastInteractionAt = useMobileStore((state) => state.lastInteractionAt);
 
   const [selectedRating, setSelectedRating] = useState<number>(5);
   const [comment, setComment] = useState("");
@@ -59,14 +59,14 @@ export function FeedbackScreen({
     const timer = setTimeout(() => {
       if (__DEV__) {
         console.log(
-          `[FeedbackScreen] Inactivity timeout (${kioskTimeoutConfig.feedbackIdleSeconds}s) reached without feedback interaction. Returning to idle.`,
+          `[FeedbackScreen] Inactivity timeout (${mobileIdleConfig.feedbackIdleSeconds}s) reached without feedback interaction. Returning to idle.`,
         );
       }
-      resetKioskSession();
+      resetMobileSession();
       onSkip();
-    }, kioskTimeoutConfig.feedbackIdleMs);
+    }, mobileIdleConfig.feedbackIdleMs);
     return () => clearTimeout(timer);
-  }, [isSuccess, lastInteractionAt, onSkip, resetKioskSession]);
+  }, [isSuccess, lastInteractionAt, onSkip, resetMobileSession]);
 
   const handleSelectRating = (rating: number) => {
     recordInteraction();
@@ -90,12 +90,12 @@ export function FeedbackScreen({
       setTimeout(() => {
         if (__DEV__) {
           console.log(
-            `[FeedbackScreen] Feedback submitted successfully. Redirecting after ${kioskTimeoutConfig.feedbackSuccessDelayMs}ms delay.`,
+            `[FeedbackScreen] Feedback submitted successfully. Redirecting after ${mobileIdleConfig.feedbackSuccessDelayMs}ms delay.`,
           );
         }
-        resetKioskSession();
+        resetMobileSession();
         onComplete();
-      }, kioskTimeoutConfig.feedbackSuccessDelayMs);
+      }, mobileIdleConfig.feedbackSuccessDelayMs);
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Không thể gửi phản hồi.";
@@ -105,7 +105,7 @@ export function FeedbackScreen({
 
   const handleSkip = () => {
     recordInteraction();
-    resetKioskSession();
+    resetMobileSession();
     onSkip();
   };
 

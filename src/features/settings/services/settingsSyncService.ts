@@ -1,46 +1,55 @@
-import { updateKioskTimeoutConfig } from "@/core/config/kioskTimeoutConfig";
+import { deriveServerEndpoints } from "@/config/env";
+import { updateKioskTimeoutConfig } from "@/core/config/mobileIdleConfig";
 import { appQueryClient } from "@/core/providers/QueryProvider";
-import { setPlatformApiBaseUrl } from "@/platform/http/axiosClient";
 import { signalRClient } from "@/platform/realtime/signalRClient";
 import { setApiBaseUrl } from "@/services/api/client";
+import { mobileAuthService } from "@/services/auth/mobileAuthService";
 import { AppSettings } from "../types/settings.types";
 
 export const settingsSyncService = {
   /**
-   * Đồng bộ ngay lập tức các client (Axios, SignalR, QueryClient, Timeouts) với cấu hình mới
+   * Đồng bộ ngay lập tức các client (Axios, SignalR, QueryClient, Timeouts) từ 1 serverUrl duy nhất
    */
   async applySettingsToRuntime(settings: AppSettings): Promise<void> {
     const {
-      apiBaseUrl,
-      signalRUrl,
-      kioskIdleSeconds,
+      serverUrl,
+      mobileIdleSeconds,
       voiceModalInactivitySeconds,
       voiceResponseTimeoutSeconds,
       feedbackIdleSeconds,
     } = settings;
 
-    // 1. Cập nhật Axios clients
-    setApiBaseUrl(apiBaseUrl);
-    setPlatformApiBaseUrl(apiBaseUrl);
+    const endpoints = (() => {
+      try {
+        return deriveServerEndpoints(serverUrl);
+      } catch {
+        return null;
+      }
+    })();
 
-    // 2. Cập nhật Timeouts cho toàn bộ hệ thống Kiosk in-memory
+    if (endpoints) {
+      setApiBaseUrl(endpoints.apiBaseUrl);
+      signalRClient.setHubUrl(endpoints.signalRUrl);
+    }
+
     updateKioskTimeoutConfig({
-      kioskIdleSeconds,
+      mobileIdleSeconds,
       voiceModalInactivitySeconds,
       voiceResponseTimeoutSeconds,
       feedbackIdleSeconds,
     });
 
-    // 3. Tái kết nối SignalR với URL Hub mới
     try {
-      await signalRClient.reconnectWithUrl(signalRUrl);
+      const storedDevice = await mobileAuthService.getStoredDevice();
+      if (storedDevice && endpoints) {
+        await signalRClient.reconnectWithUrl(endpoints.signalRUrl);
+      }
     } catch (error) {
       if (__DEV__) {
         console.warn("[settingsSyncService] Không thể kết nối SignalR với Hub mới:", error);
       }
     }
 
-    // 4. Xóa cache React Query để tránh xung đột dữ liệu từ server cũ
     try {
       appQueryClient.clear();
     } catch (error) {

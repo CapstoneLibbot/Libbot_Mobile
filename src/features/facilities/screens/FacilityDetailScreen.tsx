@@ -1,7 +1,7 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { BookOpen, Bot, MapPin } from "lucide-react-native";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import {
   AppButton,
   AppCard,
@@ -14,7 +14,7 @@ import {
 } from "@/shared/ui";
 import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
-import { GazeboMap2D } from "@/features/guidance/components/GazeboMap2D";
+import { LibraryMap2D } from "@/features/guidance/components/LibraryMap2D";
 import { useRobotRuntimeTelemetry } from "@/features/guidance/hooks/useRobotRuntimeTelemetry";
 import { useRobotMapOverlays } from "@/features/guidance/hooks/useRobotMapOverlays";
 import { useFacility } from "../hooks/useFacility";
@@ -36,7 +36,8 @@ export function FacilityDetailScreen({
 }: FacilityDetailScreenProps): React.ReactElement {
   const { insets, isCompactWidth, width, height, isTablet } =
     useResponsiveLayout();
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
+  const [mainSize, setMainSize] = useState<{ width: number; height: number } | null>(null);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
   const {
     data: facility,
     isLoading,
@@ -44,7 +45,7 @@ export function FacilityDetailScreen({
     error,
     refetch,
   } = useFacility(facilityId);
-  const { runtime } = useRobotRuntimeTelemetry("real");
+  const { runtime } = useRobotRuntimeTelemetry();
   const {
     mapMetadata,
     mapEndpoints,
@@ -107,6 +108,32 @@ export function FacilityDetailScreen({
     ? `${bookTitle} • ${facility.location.mapName}`
     : facility.location.mapName;
 
+  const padLeft = Math.max(insets.left, spacing.md);
+  const padRight = Math.max(insets.right, spacing.md);
+  const padBottom = Math.max(insets.bottom, spacing.md);
+  const handleMainLayout = (event: LayoutChangeEvent) => {
+    const { width: nextW, height: nextH } = event.nativeEvent.layout;
+    if (nextW > 0 && nextH > 0) {
+      setMainSize((prev) => {
+        if (prev && Math.abs(prev.width - nextW) < 1 && Math.abs(prev.height - nextH) < 1) {
+          return prev;
+        }
+        return { width: nextW, height: nextH };
+      });
+    }
+  };
+
+  let mapColumnWidth: number | undefined;
+  if (isTwoColumn && mainSize && mapMetadata && mapMetadata.imageHeight > 0) {
+    const innerWidth = Math.max(0, mainSize.width - padLeft - padRight);
+    const innerHeight = Math.max(0, mainSize.height - padBottom - spacing.sm);
+    const mapAspect = mapMetadata.imageWidth / mapMetadata.imageHeight;
+    const minInfoWidth = 320;
+    const maxMapWidth = Math.max(240, innerWidth - minInfoWidth - spacing.md);
+    const idealMapWidth = Math.round(innerHeight * mapAspect);
+    mapColumnWidth = Math.min(idealMapWidth, maxMapWidth);
+  }
+
   return (
     <View style={styles.container}>
       <AppHeader
@@ -117,22 +144,27 @@ export function FacilityDetailScreen({
       />
 
       <View
+        onLayout={handleMainLayout}
         style={[
           styles.main,
           isTwoColumn ? styles.mainRow : styles.mainCol,
           {
-            paddingLeft: Math.max(insets.left, spacing.md),
-            paddingRight: Math.max(insets.right, spacing.md),
-            paddingBottom: Math.max(insets.bottom, spacing.md),
+            paddingLeft: padLeft,
+            paddingRight: padRight,
+            paddingBottom: padBottom,
           },
         ]}
       >
         {/* BIG HERO MAP */}
-        <View style={styles.mapContainer}>
-          <GazeboMap2D
+        <View
+          style={[
+            styles.mapContainer,
+            mapColumnWidth ? { width: mapColumnWidth, flex: 0 } : null,
+          ]}
+        >
+          <LibraryMap2D
             robot={runtime?.telemetry?.pose ?? null}
             robotConnected={robotConnected}
-            runtimeLabel="REAL"
             destination={
               destination
                 ? {
@@ -149,9 +181,8 @@ export function FacilityDetailScreen({
             mapMetadata={mapMetadata ?? undefined}
             path={runtime?.telemetry?.plannedPath ?? []}
             fillContainer
-            cropToContent
-            showMapTag
-            showScaleBar
+            showMapTag={false}
+            showScaleBar={false}
             testID="facility-map"
           />
 
@@ -292,13 +323,9 @@ const styles = StyleSheet.create({
   mapContainer: {
     flex: 1,
     minHeight: 280,
-    borderRadius: radius.lg,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    backgroundColor: "#f8fafc",
+    alignItems: "center",
+    justifyContent: "center",
     position: "relative",
-    ...shadows.card,
   },
   mapAlert: {
     position: "absolute",
@@ -316,7 +343,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   infoPanelSide: {
-    width: 320,
+    flex: 1,
+    minWidth: 320,
     justifyContent: "space-between",
   },
   infoPanelBottom: {

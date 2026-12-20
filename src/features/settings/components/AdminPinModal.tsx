@@ -2,7 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Lock } from "lucide-react-native";
 import { env } from "@/config/env";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import { AppText } from "@/shared/ui";
 import { PinCodeSlots } from "./PinCodeSlots";
@@ -21,7 +21,7 @@ export function AdminPinModal({
   onSuccess,
   onClose,
 }: AdminPinModalProps): React.ReactElement {
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);

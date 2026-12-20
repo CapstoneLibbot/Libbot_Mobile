@@ -4,7 +4,7 @@ import {
   formatWorkflowFailure,
   getWorkflowFailureDetails,
 } from "../hooks/useGuidanceExecutionTracking";
-import type { BookGuidanceExecution } from "../api/bookGuidance.api";
+import type { BookGuidanceExecution } from "../types/guidance.types";
 
 describe("useGuidanceExecutionTracking Workflow Failure Formatters", () => {
   it("extracts failed step, nav2 code and message from execution result", () => {

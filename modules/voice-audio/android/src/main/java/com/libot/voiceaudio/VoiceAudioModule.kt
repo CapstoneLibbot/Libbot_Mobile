@@ -58,8 +58,8 @@ class VoiceAudioModule : Module() {
       session.warmup()
       promise.resolve(null)
     }
-    AsyncFunction("connect") { url: String, deviceId: String, promise: Promise ->
-      session.connect(url, deviceId, promise)
+    AsyncFunction("connect") { url: String, deviceId: String, robotId: String?, promise: Promise ->
+      session.connect(url, deviceId, robotId, promise)
     }
     AsyncFunction("disconnect") { promise: Promise ->
       session.disconnect()
@@ -143,6 +143,7 @@ private class VoiceAudioSession(
   private var pendingConnect: Promise? = null
   private var connectedUrl: String? = null
   private var connectedDeviceId: String? = null
+  private var connectedRobotId: String? = null
   private var lastRmsEmitMs = 0L
   private var lastListeningCueMs = 0L
 
@@ -216,8 +217,14 @@ private class VoiceAudioSession(
     }
   }
 
-  fun connect(url: String, deviceId: String, promise: Promise) {
-    if (webSocket != null && !intentionallyClosed && connectedUrl == url && connectedDeviceId == deviceId) {
+  fun connect(url: String, deviceId: String, robotId: String?, promise: Promise) {
+    if (
+      webSocket != null &&
+      !intentionallyClosed &&
+      connectedUrl == url &&
+      connectedDeviceId == deviceId &&
+      connectedRobotId == robotId
+    ) {
       if (socketReady) emit(mapOf("type" to "connected"))
       promise.resolve(null)
       return
@@ -228,6 +235,7 @@ private class VoiceAudioSession(
     userMuted = false
     connectedUrl = url
     connectedDeviceId = deviceId
+    connectedRobotId = robotId
     warmup()
     pendingConnect = promise
     val request = Request.Builder()
@@ -293,6 +301,7 @@ private class VoiceAudioSession(
     socketReady = false
     connectedUrl = null
     connectedDeviceId = null
+    connectedRobotId = null
     socket?.close(1000, "client closed")
     releaseAudio()
   }
@@ -321,6 +330,7 @@ private class VoiceAudioSession(
     socketReady = false
     connectedUrl = null
     connectedDeviceId = null
+    connectedRobotId = null
     socket?.close(1000, "reader session ended")
     releaseAudio {
       Log.i(LOG_TAG, "audio_released session_end")
@@ -440,17 +450,25 @@ private class VoiceAudioSession(
     }
   }
 
-  private fun helloPayload(): String = JSONObject()
-    .put("type", "hello")
-    .put("version", 1)
-    .put("transport", "websocket")
-    .put("audio_params", JSONObject()
-      .put("format", "opus")
-      .put("sample_rate", UPLINK_ADVERTISED_RATE)
-      .put("channels", 1)
-      .put("frame_duration", 60))
-    .put("features", JSONObject().put("aec", false))
-    .toString()
+  private fun helloPayload(): String {
+    val payload = JSONObject()
+      .put("type", "hello")
+      .put("version", 1)
+      .put("transport", "websocket")
+      .put("audio_params", JSONObject()
+        .put("format", "opus")
+        .put("sample_rate", UPLINK_ADVERTISED_RATE)
+        .put("channels", 1)
+        .put("frame_duration", 60))
+      .put("features", JSONObject().put("aec", false))
+    if (!connectedDeviceId.isNullOrBlank()) {
+      payload.put("device_id", connectedDeviceId)
+    }
+    if (!connectedRobotId.isNullOrBlank()) {
+      payload.put("robot_id", connectedRobotId)
+    }
+    return payload.toString()
+  }
 
   private fun onText(text: String) {
     try {
@@ -517,6 +535,10 @@ private class VoiceAudioSession(
                 "bookId" to bookId,
                 "title" to title,
                 "author" to book.optString("author"),
+                "floorName" to if (book.isNull("floorName")) null else book.optString("floorName").ifBlank { null },
+                "shelfName" to if (book.isNull("shelfName")) null else book.optString("shelfName").ifBlank { null },
+                "levelNumber" to if (book.has("levelNumber") && !book.isNull("levelNumber")) book.optInt("levelNumber") else null,
+                "guidanceStatus" to if (book.isNull("guidanceStatus")) null else book.optString("guidanceStatus").ifBlank { null },
                 "canGuide" to book.optBoolean("canGuide", false),
               ))
             }
@@ -532,6 +554,8 @@ private class VoiceAudioSession(
               locations.add(mapOf(
                 "endpointId" to endpointId,
                 "name" to name,
+                "floorName" to if (location.isNull("floorName")) null else location.optString("floorName").ifBlank { null },
+                "guidanceStatus" to if (location.isNull("guidanceStatus")) null else location.optString("guidanceStatus").ifBlank { null },
                 "canGuide" to location.optBoolean("canGuide", false),
               ))
             }
@@ -541,22 +565,34 @@ private class VoiceAudioSession(
         }
         "guidance_started" -> {
           val jobId = message.optString("jobId")
-          val guidanceKind = message.optString("guidanceKind")
+          val workflowCode = message.optString("workflowCode")
+          val guidanceKind = message.optString("guidanceKind").ifBlank {
+            when (workflowCode) {
+              "SEARCH_AND_GUIDE_TO_BOOK" -> "BOOK_GUIDANCE"
+              "SEARCH_AND_GUIDE_TO_FACILITY" -> "LOCATION_GUIDANCE"
+              else -> ""
+            }
+          }
           val destinationId = message.optString("destinationId")
           val destinationName = message.optString("destinationName")
-          val executionMode = message.optString("execution_mode").ifBlank { message.optString("runtimeId") }
+          val robotId = message.optString("robotId")
+          val executionMode = message.optString("execution_mode")
+            .ifBlank { message.optString("runtimeId") }
+            .ifBlank { robotId }
           val startStatus = message.optString("startStatus")
           if (jobId.isBlank() || destinationId.isBlank() ||
-            destinationName.isBlank() || executionMode.isBlank() ||
+            destinationName.isBlank() ||
             (guidanceKind != "BOOK_GUIDANCE" && guidanceKind != "LOCATION_GUIDANCE") ||
             (startStatus != "ACCEPTED" && startStatus != "FAILED")) return
           emit(mapOf(
             "type" to "guidance_started",
             "jobId" to jobId,
+            "workflowCode" to workflowCode,
             "guidanceKind" to guidanceKind,
             "startStatus" to startStatus,
             "destinationId" to destinationId,
             "destinationName" to destinationName,
+            "robotId" to robotId,
             "execution_mode" to executionMode,
             "runtimeId" to executionMode,
           ))

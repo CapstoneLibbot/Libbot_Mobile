@@ -2,7 +2,7 @@ export interface StartNavigationOptions {
   onAnimate?: (callback: () => void) => void;
   onNavigate: () => void;
   recordInteraction: () => void;
-  resetKioskSession: () => void;
+  resetMobileSession: () => void;
 }
 
 /**
@@ -14,7 +14,7 @@ export function createStartNavigationHandler({
   onAnimate,
   onNavigate,
   recordInteraction,
-  resetKioskSession,
+  resetMobileSession,
 }: StartNavigationOptions): () => boolean {
   let isNavigating = false;
 
@@ -25,7 +25,7 @@ export function createStartNavigationHandler({
     isNavigating = true;
 
     const performNavigation = () => {
-      resetKioskSession();
+      resetMobileSession();
       recordInteraction();
       onNavigate();
     };

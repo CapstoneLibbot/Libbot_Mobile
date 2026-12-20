@@ -10,12 +10,9 @@ import {
   View,
 } from "react-native";
 import {
-  Bot,
   Clock,
-  Cpu,
   Globe,
   Mic,
-  Radio,
   RotateCcw,
   Save,
   Server,
@@ -27,6 +24,7 @@ import { colors, radius, spacing } from "@/shared/theme";
 import { AppBackButton, AppCard, AppText } from "@/shared/ui";
 import { SettingFieldCard } from "../components/SettingFieldCard";
 import { SettingSectionHeader } from "../components/SettingSectionHeader";
+import { RobotPairingCard } from "../components/RobotPairingCard";
 import { useSettingsViewModel } from "../hooks/useSettingsViewModel";
 
 export interface SettingsScreenProps {
@@ -177,92 +175,52 @@ export function SettingsScreen({ onBack }: SettingsScreenProps): React.ReactElem
         ) : null}
 
         {/* ========================================================================= */}
-        {/* SECTION 1: MÁY CHỦ & KẾT NỐI MẠNG */}
+        {/* SECTION 1: MÁY CHỦ & KẾT NỐI ROBOT */}
         {/* ========================================================================= */}
         <SettingSectionHeader
-          title="Máy chủ & Kết nối mạng"
-          description="Quản lý địa chỉ API, kết nối thời gian thực và trợ lý giọng nói."
+          title="Máy chủ & Kết nối Robot"
+          description="Quản lý ghép nối màn hình với robot và địa chỉ máy chủ hệ thống."
           icon={<Server size={20} color={colors.primary} />}
         />
 
-        {/* Card 1: API Base URL */}
+        <RobotPairingCard />
+
+        {/* Card 1: Địa chỉ máy chủ duy nhất */}
         <SettingFieldCard
-          label="API Base URL (REST API)"
-          description="Địa chỉ máy chủ cho dữ liệu sách, bản đồ và điều hướng."
-          placeholder="http://192.168.1.100:5205/api"
-          value={formValues.apiBaseUrl}
-          error={errors.apiBaseUrl}
+          label="Địa chỉ máy chủ (Server URL)"
+          description="Một địa chỉ gốc duy nhất cho API, dữ liệu thời gian thực và trợ lý giọng nói."
+          placeholder="http://103.72.96.219:5205"
+          value={formValues.serverUrl}
+          error={errors.serverUrl}
           keyboardType="url"
           icon={<Globe size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("apiBaseUrl", text)}
-          onClear={() => handleChange("apiBaseUrl", "")}
-          onTest={() => void handleTestField("apiBaseUrl")}
-          testState={fieldTestStates.apiBaseUrl}
-        />
-
-        {/* Card 2: SignalR Hub URL */}
-        <SettingFieldCard
-          label="SignalR Hub URL (Realtime Robot)"
-          description="Kênh truyền tín hiệu WebSocket thời gian thực giữa kiosk và robot."
-          placeholder="http://192.168.1.100:5205/robotHub"
-          value={formValues.signalRUrl}
-          error={errors.signalRUrl}
-          keyboardType="url"
-          icon={<Radio size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("signalRUrl", text)}
-          onClear={() => handleChange("signalRUrl", "")}
-          onTest={() => void handleTestField("signalRUrl")}
-          testState={fieldTestStates.signalRUrl}
-        />
-
-        {/* Card 3: Voice Agent WebSocket URL */}
-        <SettingFieldCard
-          label="Voice Agent WebSocket URL"
-          description="Địa chỉ server FastAPI Voice Agent trợ lý ảo (bắt đầu bằng ws:// hoặc wss://)."
-          placeholder="ws://192.168.1.100:8000/ws/voice"
-          value={formValues.voiceWsUrl}
-          error={errors.voiceWsUrl}
-          keyboardType="url"
-          icon={<Bot size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("voiceWsUrl", text)}
-          onClear={() => handleChange("voiceWsUrl", "")}
-          onTest={() => void handleTestField("voiceWsUrl")}
-          testState={fieldTestStates.voiceWsUrl}
-        />
-
-        {/* Card 4: Voice Kiosk ID */}
-        <SettingFieldCard
-          label="Voice Kiosk ID (Mã định danh Kiosk)"
-          description="Mã định danh của kiosk gửi lên Voice Agent server để kết nối phiên thoại."
-          placeholder="libot-kiosk-01"
-          value={formValues.voiceKioskId}
-          error={errors.voiceKioskId}
-          icon={<Cpu size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("voiceKioskId", text)}
-          onClear={() => handleChange("voiceKioskId", "")}
+          onChangeText={(text) => handleChange("serverUrl", text)}
+          onClear={() => handleChange("serverUrl", "")}
+          onTest={() => void handleTestField("serverUrl")}
+          testState={fieldTestStates.serverUrl}
         />
 
         {/* ========================================================================= */}
-        {/* SECTION 2: THỜI GIAN CHỜ & TƯƠNG TÁC KIOSK */}
+        {/* SECTION 2: THỜI GIAN CHỜ & TƯƠNG TÁC */}
         {/* ========================================================================= */}
         <SettingSectionHeader
-          title="Thời gian chờ & Tương tác Kiosk"
-          description="Thiết lập thời gian tự động quay về màn hình chờ, đóng hội thoại và thời gian phản hồi AI."
+          title="Thời gian chờ & Tương tác"
+          description="Thiết lập thời gian tự động quay về màn hình chờ, đóng hội thoại và thời gian phản hồi."
           icon={<Clock size={20} color={colors.primary} />}
         />
 
-        {/* Card 5: Kiosk Idle Timeout */}
+        {/* Card 2: Thời gian chờ màn hình chính */}
         <SettingFieldCard
-          label="Thời gian chờ Kiosk (Inactivity)"
+          label="Thời gian chờ màn hình chính (Inactivity)"
           description="Tự động quay về màn hình chào khi không có tương tác người dùng."
           placeholder="60"
-          value={formValues.kioskIdleSeconds}
-          error={errors.kioskIdleSeconds}
+          value={formValues.mobileIdleSeconds}
+          error={errors.mobileIdleSeconds}
           keyboardType="numeric"
           unitText="giây"
           icon={<Clock size={20} color={colors.primary} />}
-          onChangeText={(text) => handleChange("kioskIdleSeconds", text)}
-          onClear={() => handleChange("kioskIdleSeconds", "")}
+          onChangeText={(text) => handleChange("mobileIdleSeconds", text)}
+          onClear={() => handleChange("mobileIdleSeconds", "")}
         />
 
         {/* Card 6: Voice Modal Inactivity Timeout */}

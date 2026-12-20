@@ -2,7 +2,7 @@ import {
   Book,
   BookSearchFilter,
   CatalogRepository,
-} from "@/features/catalog/types/catalog.types";
+} from "@/features/books/types/book.types";
 import { booksFixture } from "../fixtures/books.fixture";
 
 export class MockCatalogRepository implements CatalogRepository {

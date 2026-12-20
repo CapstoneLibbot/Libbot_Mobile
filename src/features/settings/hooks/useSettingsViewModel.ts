@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { deriveServerEndpoints } from "@/config/env";
 import { connectionTestService } from "../services/connectionTestService";
 import { useSettingsStore } from "../state/useSettingsStore";
 import {
@@ -8,25 +9,19 @@ import {
   FieldTestState,
 } from "../types/settings.types";
 
-export type TestableField = "apiBaseUrl" | "signalRUrl" | "voiceWsUrl";
+export type TestableField = "serverUrl";
 
 export interface SettingsFormValues {
-  apiBaseUrl: string;
-  signalRUrl: string;
-  voiceWsUrl: string;
-  voiceKioskId: string;
-  kioskIdleSeconds: string;
+  serverUrl: string;
+  mobileIdleSeconds: string;
   voiceModalInactivitySeconds: string;
   voiceResponseTimeoutSeconds: string;
   feedbackIdleSeconds: string;
 }
 
 export interface SettingsFormErrors {
-  apiBaseUrl?: string;
-  signalRUrl?: string;
-  voiceWsUrl?: string;
-  voiceKioskId?: string;
-  kioskIdleSeconds?: string;
+  serverUrl?: string;
+  mobileIdleSeconds?: string;
   voiceModalInactivitySeconds?: string;
   voiceResponseTimeoutSeconds?: string;
   feedbackIdleSeconds?: string;
@@ -34,11 +29,8 @@ export interface SettingsFormErrors {
 
 function toFormValues(settings: AppSettings): SettingsFormValues {
   return {
-    apiBaseUrl: settings.apiBaseUrl,
-    signalRUrl: settings.signalRUrl,
-    voiceWsUrl: settings.voiceWsUrl,
-    voiceKioskId: settings.voiceKioskId,
-    kioskIdleSeconds: String(settings.kioskIdleSeconds ?? 60),
+    serverUrl: settings.serverUrl,
+    mobileIdleSeconds: String(settings.mobileIdleSeconds ?? 60),
     voiceModalInactivitySeconds: String(settings.voiceModalInactivitySeconds ?? 60),
     voiceResponseTimeoutSeconds: String(settings.voiceResponseTimeoutSeconds ?? 30),
     feedbackIdleSeconds: String(settings.feedbackIdleSeconds ?? 45),
@@ -46,9 +38,7 @@ function toFormValues(settings: AppSettings): SettingsFormValues {
 }
 
 const initialFieldTestStates: Record<TestableField, FieldTestState> = {
-  apiBaseUrl: { status: "idle" },
-  signalRUrl: { status: "idle" },
-  voiceWsUrl: { status: "idle" },
+  serverUrl: { status: "idle" },
 };
 
 export function useSettingsViewModel() {
@@ -66,7 +56,6 @@ export function useSettingsViewModel() {
   const [fieldTestStates, setFieldTestStates] =
     useState<Record<TestableField, FieldTestState>>(initialFieldTestStates);
 
-  // Lắng nghe thay đổi từ external Zustand store CHỈ khi settings thật sự thay đổi (load/reset)
   useEffect(() => {
     let prevSettings = useSettingsStore.getState().settings;
     const unsub = useSettingsStore.subscribe((state) => {
@@ -91,9 +80,6 @@ export function useSettingsViewModel() {
     }
   }, []);
 
-  /**
-   * Kiểm tra kết nối độc lập cho từng trường cấu hình (REST API, SignalR, Voice WS)
-   */
   const handleTestField = useCallback(
     async (field: TestableField) => {
       setFieldTestStates((prev) => ({
@@ -105,12 +91,25 @@ export function useSettingsViewModel() {
       }));
 
       let result: ConnectionTestResult;
-      if (field === "apiBaseUrl") {
-        result = await connectionTestService.testApiConnection(formValues.apiBaseUrl);
-      } else if (field === "signalRUrl") {
-        result = await connectionTestService.testSignalRConnection(formValues.signalRUrl);
-      } else {
-        result = await connectionTestService.testWebSocketConnection(formValues.voiceWsUrl);
+      try {
+        const endpoints = deriveServerEndpoints(formValues.serverUrl);
+        if (!endpoints) {
+          result = {
+            isTesting: false,
+            success: false,
+            message: "Vui lòng nhập địa chỉ máy chủ hợp lệ.",
+            testedAt: new Date().toLocaleTimeString(),
+          };
+        } else {
+          result = await connectionTestService.testApiConnection(endpoints.apiBaseUrl);
+        }
+      } catch (err) {
+        result = {
+          isTesting: false,
+          success: false,
+          message: err instanceof Error ? err.message : "Địa chỉ máy chủ không hợp lệ.",
+          testedAt: new Date().toLocaleTimeString(),
+        };
       }
 
       setFieldTestStates((prev) => ({
@@ -123,7 +122,7 @@ export function useSettingsViewModel() {
         },
       }));
     },
-    [formValues.apiBaseUrl, formValues.signalRUrl, formValues.voiceWsUrl],
+    [formValues.serverUrl],
   );
 
   const handleTestConnection = useCallback(async () => {
@@ -133,9 +132,26 @@ export function useSettingsViewModel() {
       message: "Đang kiểm tra kết nối tới máy chủ...",
     });
 
-    const result = await connectionTestService.testApiConnection(formValues.apiBaseUrl);
-    setTestResult(result);
-  }, [formValues.apiBaseUrl]);
+    try {
+      const endpoints = deriveServerEndpoints(formValues.serverUrl);
+      const result = endpoints
+        ? await connectionTestService.testApiConnection(endpoints.apiBaseUrl)
+        : {
+            isTesting: false,
+            success: false,
+            message: "Vui lòng nhập địa chỉ máy chủ.",
+            testedAt: new Date().toLocaleTimeString(),
+          };
+      setTestResult(result);
+    } catch (err) {
+      setTestResult({
+        isTesting: false,
+        success: false,
+        message: err instanceof Error ? err.message : "Địa chỉ máy chủ không hợp lệ.",
+        testedAt: new Date().toLocaleTimeString(),
+      });
+    }
+  }, [formValues.serverUrl]);
 
   const handleSave = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
     setSaveSuccess(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import { getResponsiveBreakpoint } from "@/shared/layout/responsive";
 import { IDLE_MENU_CONFIG } from "../constants/idleMenuConfig";
 import {
@@ -12,33 +12,33 @@ import { createStartNavigationHandler } from "../utils/idleNavigation";
 describe("Idle Attract Navigation & Gaze Logic", () => {
   describe("createStartNavigationHandler", () => {
     it("executes session reset, interaction recording, and navigation on trigger", () => {
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
       const recordInteraction = vi.fn();
       const onNavigate = vi.fn();
 
       const handleStart = createStartNavigationHandler({
         onNavigate,
         recordInteraction,
-        resetKioskSession,
+        resetMobileSession,
       });
 
       const triggered = handleStart();
 
       expect(triggered).toBe(true);
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
       expect(onNavigate).toHaveBeenCalledTimes(1);
     });
 
     it("guarantees idempotency: multiple consecutive taps only navigate once", () => {
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
       const recordInteraction = vi.fn();
       const onNavigate = vi.fn();
 
       const handleStart = createStartNavigationHandler({
         onNavigate,
         recordInteraction,
-        resetKioskSession,
+        resetMobileSession,
       });
 
       const firstTap = handleStart();
@@ -52,12 +52,12 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
       expect(fourthTap).toBe(false);
 
       expect(onNavigate).toHaveBeenCalledTimes(1);
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
     });
 
     it("waits for animation callback before executing navigation when onAnimate is supplied", () => {
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
       const recordInteraction = vi.fn();
       const onNavigate = vi.fn();
 
@@ -70,20 +70,20 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
         onAnimate,
         onNavigate,
         recordInteraction,
-        resetKioskSession,
+        resetMobileSession,
       });
 
       handleStart();
 
       expect(onAnimate).toHaveBeenCalledTimes(1);
       expect(onNavigate).not.toHaveBeenCalled();
-      expect(resetKioskSession).not.toHaveBeenCalled();
+      expect(resetMobileSession).not.toHaveBeenCalled();
 
       expect(finishAnimation).toBeTypeOf("function");
       finishAnimation!();
 
       expect(onNavigate).toHaveBeenCalledTimes(1);
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
     });
   });
@@ -127,15 +127,15 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
       let isOpen = true;
       const onNavigate = vi.fn();
       const recordInteraction = vi.fn();
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
 
       const handleSearchSelect = () => {
         if (isNavigating) return;
         isNavigating = true;
         isOpen = false;
-        resetKioskSession();
+        resetMobileSession();
         recordInteraction();
-        onNavigate("/(kiosk)/search");
+        onNavigate("/(mobile)/search");
       };
 
       handleSearchSelect();
@@ -143,8 +143,8 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
 
       expect(isOpen).toBe(false);
       expect(onNavigate).toHaveBeenCalledTimes(1);
-      expect(onNavigate).toHaveBeenCalledWith("/(kiosk)/search");
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledWith("/(mobile)/search");
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
     });
 
@@ -153,15 +153,15 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
       let isOpen = true;
       const onNavigate = vi.fn();
       const recordInteraction = vi.fn();
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
 
       const handleFacilitySelect = () => {
         if (isNavigating) return;
         isNavigating = true;
         isOpen = false;
-        resetKioskSession();
+        resetMobileSession();
         recordInteraction();
-        onNavigate("/(kiosk)/facilities");
+        onNavigate("/(mobile)/facilities");
       };
 
       handleFacilitySelect();
@@ -169,8 +169,8 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
 
       expect(isOpen).toBe(false);
       expect(onNavigate).toHaveBeenCalledTimes(1);
-      expect(onNavigate).toHaveBeenCalledWith("/(kiosk)/facilities");
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledWith("/(mobile)/facilities");
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
     });
 
@@ -179,15 +179,15 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
       let isOpen = true;
       const onNavigate = vi.fn();
       const recordInteraction = vi.fn();
-      const resetKioskSession = vi.fn();
+      const resetMobileSession = vi.fn();
 
       const handleSettingsSelect = () => {
         if (isNavigating) return;
         isNavigating = true;
         isOpen = false;
-        resetKioskSession();
+        resetMobileSession();
         recordInteraction();
-        onNavigate("/(kiosk)/settings");
+        onNavigate("/(mobile)/settings");
       };
 
       handleSettingsSelect();
@@ -195,13 +195,13 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
 
       expect(isOpen).toBe(false);
       expect(onNavigate).toHaveBeenCalledTimes(1);
-      expect(onNavigate).toHaveBeenCalledWith("/(kiosk)/settings");
-      expect(resetKioskSession).toHaveBeenCalledTimes(1);
+      expect(onNavigate).toHaveBeenCalledWith("/(mobile)/settings");
+      expect(resetMobileSession).toHaveBeenCalledTimes(1);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
     });
 
     it("handles Voice FAB: opens modal, sets isVoiceActive in kiosk store, and clears it on close", () => {
-      const store = useKioskStore.getState();
+      const store = useMobileStore.getState();
       expect(store.isVoiceActive).toBe(false);
 
       let isModalOpen = false;
@@ -221,12 +221,12 @@ describe("Idle Attract Navigation & Gaze Logic", () => {
 
       openVoiceModal();
       expect(isModalOpen).toBe(true);
-      expect(useKioskStore.getState().isVoiceActive).toBe(true);
+      expect(useMobileStore.getState().isVoiceActive).toBe(true);
       expect(recordInteraction).toHaveBeenCalledTimes(1);
 
       closeVoiceModal();
       expect(isModalOpen).toBe(false);
-      expect(useKioskStore.getState().isVoiceActive).toBe(false);
+      expect(useMobileStore.getState().isVoiceActive).toBe(false);
       expect(recordInteraction).toHaveBeenCalledTimes(2);
     });
 

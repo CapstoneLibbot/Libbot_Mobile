@@ -53,7 +53,7 @@ const STEP_UI_MAP: Record<string, StepUIConfig> = {
   },
   NOTIFY: {
     mood: "speaking",
-    title: "LiBot thông báo",
+    title: "LibBot thông báo",
     defaultSubtitle: "Đang phát thông báo",
     badgeLabel: "Đang thông báo",
   },

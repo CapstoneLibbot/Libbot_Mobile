@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getFacilitiesRepository } from "@/core/composition";
 import { queryKeys } from "@/core/state";
+import { mobileApi } from "@/services/api/mobileApi";
 import {
   FacilitySearchFilter,
   FacilitySearchItem,
@@ -24,21 +25,33 @@ export const useInfiniteFacilities = (
     queryKey: [...queryKeys.facilities.list(filter), "infinite", pageSize],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
-      const repo = getFacilitiesRepository();
-      if (repo.searchPage) {
-        return repo.searchPage({
-          ...filter,
-          page: Number(pageParam),
-          pageSize,
-        });
-      }
-      const items = await repo.search(filter);
+      const res = await mobileApi.getFacilities({
+        search: filter?.query,
+        floorId: filter?.floorId,
+        onlyCurrentFloor: filter?.onlyCurrentFloor,
+        page: Number(pageParam),
+        pageSize,
+      });
+      const items: FacilitySearchItem[] = res.items.map((item) => ({
+        id: item.facilityId,
+        name: item.name,
+        type: "ENDPOINT",
+        mapId: item.mapId,
+        mapName: item.floorName,
+        floorId: item.floorId,
+        floorName: item.floorName,
+        endpointId: item.endpointId,
+        isCurrentFloor: item.isCurrentFloor,
+        guidanceStatus: item.guidanceStatus,
+        canGuide: item.canGuide,
+      }));
+      const totalPages = Math.max(1, Math.ceil(res.totalCount / res.pageSize));
       return {
         items,
-        page: 1,
-        pageSize: items.length || pageSize,
-        totalCount: items.length,
-        totalPages: 1,
+        page: res.page,
+        pageSize: res.pageSize,
+        totalCount: res.totalCount,
+        totalPages: res.hasMore ? Math.max(totalPages, res.page + 1) : res.page,
       };
     },
     getNextPageParam: (lastPage) =>

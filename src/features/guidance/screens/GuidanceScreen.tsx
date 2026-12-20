@@ -10,20 +10,20 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
+  LayoutChangeEvent,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { env } from "@/config/env";
-import { queryKeys, useKioskStore } from "@/core/state";
+import { queryKeys, useMobileStore } from "@/core/state";
 import { ApiError, getFriendlyErrorMessage } from "@/services/api/apiError";
 import { AppHeader, AppText } from "@/shared/ui";
 import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
-import { GazeboMap2D } from "../components/GazeboMap2D";
-import { bookGuidanceApi } from "../api/bookGuidance.api";
-import { facilityGuidanceApi } from "@/features/facilities/api/facilityGuidance.api";
+import { LibraryMap2D } from "../components/LibraryMap2D";
+import { mobileApi } from "@/services/api/mobileApi";
 import { useRobotRuntimeTelemetry } from "../hooks/useRobotRuntimeTelemetry";
 import { useRobotMapOverlays } from "../hooks/useRobotMapOverlays";
 import { useGuidanceAnnouncer } from "../hooks/useGuidanceAnnouncer";
@@ -62,52 +62,31 @@ export function GuidanceScreen({
 }: GuidanceScreenProps): React.ReactElement {
   const { insets, isCompactWidth, width, height } = useResponsiveLayout();
   const isLandscape = width > height;
-  const session = useKioskStore((state) => state.activeGuidanceSession);
-  const setSession = useKioskStore((state) => state.setActiveGuidanceSession);
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const preferredExecutionMode =
-    session?.destinationId === endpointId ? session.execution_mode : "real";
+  const session = useMobileStore((state) => state.activeGuidanceSession);
+  const setSession = useMobileStore((state) => state.setActiveGuidanceSession);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
+  const { runtime, context } = useRobotRuntimeTelemetry();
+  const execution_mode = context?.robotId ?? "";
+
+  const endpoint = useMemo(() => {
+    const matched = context?.endpoints?.find((ep) => ep.id === endpointId);
+    if (!matched) return null;
+    return {
+      id: matched.id,
+      mapId: matched.mapId,
+      name: matched.name,
+      positionX: matched.positionX,
+      positionY: matched.positionY,
+      theta: matched.theta,
+      isActive: matched.isActive,
+    };
+  }, [context?.endpoints, endpointId]);
+  const endpointLoaded = Boolean(endpointId) && Boolean(context);
   const mapRotationDeg = 0;
   const [busy, setBusy] = useState(false);
+  const [bodySize, setBodySize] = useState<{ width: number; height: number } | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
-
-  const endpointQuery = useQuery({
-    queryKey: queryKeys.endpoints.detail(endpointId),
-    queryFn: () => bookGuidanceApi.getEndpoint(endpointId),
-    enabled: Boolean(endpointId),
-    staleTime: 5 * 60_000,
-  });
-  const endpoint = endpointQuery.data ?? null;
-  const endpointLoaded = Boolean(endpointId) && !endpointQuery.isPending;
-
-  const runtimesQuery = useQuery({
-    queryKey: queryKeys.runtimes.all,
-    queryFn: () => bookGuidanceApi.getRuntimes(),
-    staleTime: 60_000,
-  });
-
-  const execution_mode = useMemo(() => {
-    const items = runtimesQuery.data;
-    if (!items) return preferredExecutionMode;
-    const realRuntimes = items.filter(
-      (item) =>
-        item.kind?.toUpperCase() === "REAL" ||
-        item.id.toLowerCase() === "real",
-    );
-    const selected = realRuntimes.find((item) => item.id === preferredExecutionMode);
-    return selected?.id ?? realRuntimes[0]?.id ?? preferredExecutionMode;
-  }, [preferredExecutionMode, runtimesQuery.data]);
-
-  const errorMessage =
-    actionErrorMessage ??
-    (endpointQuery.error
-      ? getErrorMessage(endpointQuery.error)
-      : runtimesQuery.error
-        ? getErrorMessage(runtimesQuery.error)
-        : null);
-
-  const { runtime } = useRobotRuntimeTelemetry(execution_mode);
-
+  const errorMessage = actionErrorMessage;
   const activeSession = session?.destinationId === endpointId ? session : null;
   const effectiveKind: GuidanceKind =
     activeSession?.guidanceKind ??
@@ -166,7 +145,7 @@ export function GuidanceScreen({
     selectedSavedRobotMap
       ? `MAP V${selectedSavedRobotMap.version}`
       : "REAL";
-  const externalRobotActivity = useKioskStore((state) => state.externalRobotActivity);
+  const externalRobotActivity = useMobileStore((state) => state.externalRobotActivity);
   const busyOnExternalMission = Boolean(
     externalRobotActivity && externalRobotActivity.jobId !== session?.jobId,
   );
@@ -209,33 +188,46 @@ export function GuidanceScreen({
     setBusy(true);
     setActionErrorMessage(null);
     try {
-      let leaseId: string | undefined;
-      try {
-        const lease = await bookGuidanceApi.arm(execution_mode);
-        leaseId = lease.leaseId;
-      } catch {
-        // Backend will auto-arm if already initialized
+      const mapId = context?.activeMapId || endpoint.mapId;
+      const robotId = context?.robotId || execution_mode;
+      const workflowId =
+        effectiveKind === "LOCATION_GUIDANCE"
+          ? context?.facilityGuidanceWorkflowId
+          : context?.bookGuidanceWorkflowId;
+      if (!workflowId || !robotId || !mapId) {
+        throw new Error("Thiếu thông tin quy trình hoặc bản đồ của robot.");
       }
 
-      const started =
+      const scopeContext: Record<string, unknown> =
         effectiveKind === "LOCATION_GUIDANCE"
-          ? await facilityGuidanceApi.start({
-              query: initialQuery?.trim() || endpoint.name,
-              facilityId: facilityId || endpoint.id,
-              execution_mode,
-              armLeaseId: leaseId,
-            })
-          : await bookGuidanceApi.start({
-              execution_mode,
-              endpointId: endpoint.id,
-              bookId,
-              bookItemId,
-              armLeaseId: leaseId,
-              query: initialQuery?.trim() || endpoint.name,
-            });
+          ? {
+              map_id: mapId,
+              facility_id: facilityId || endpoint.id,
+              endpoint_id: endpoint.id,
+              target: {
+                x: endpoint.positionX,
+                y: endpoint.positionY,
+                theta: endpoint.theta,
+              },
+            }
+          : {
+              map_id: mapId,
+              book_id: bookId,
+              ...(bookItemId ? { book_item_id: bookItemId } : {}),
+            };
+
+      const created = await mobileApi.createJob({
+        workflowId,
+        robotId,
+        mapId,
+        name: initialQuery?.trim() || endpoint.name,
+        scopeContext,
+      });
+      await mobileApi.startJob(created.id);
+
       const next: GuidanceSession = {
-        jobId: started.jobId,
-        execution_mode: started.execution_mode || started.runtimeId || execution_mode,
+        jobId: created.id,
+        execution_mode: robotId,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,
         guidanceKind: effectiveKind,
@@ -296,7 +288,7 @@ export function GuidanceScreen({
   const handleStopTracking = () => {
     recordInteraction();
     if (activeSession && !activeSession.terminalStatus) {
-      void bookGuidanceApi.cancelJob(activeSession.jobId).catch(() => {});
+      void mobileApi.cancelJob(activeSession.jobId).catch(() => {});
     }
     announcer.reset();
     setSession(null);
@@ -332,6 +324,28 @@ export function GuidanceScreen({
       env.isMock,
   );
 
+  const handleBodyLayout = (event: LayoutChangeEvent) => {
+    const { width: nextW, height: nextH } = event.nativeEvent.layout;
+    if (nextW > 0 && nextH > 0) {
+      setBodySize((prev) => {
+        if (prev && Math.abs(prev.width - nextW) < 1 && Math.abs(prev.height - nextH) < 1) {
+          return prev;
+        }
+        return { width: nextW, height: nextH };
+      });
+    }
+  };
+
+  let landscapeMapAreaWidth: number | undefined;
+  if (isLandscape && bodySize && savedRobotMap && savedRobotMap.imageHeight > 0) {
+    const minSideWidth = 290;
+    const innerHeight = Math.max(0, bodySize.height - spacing.sm * 2);
+    const mapAspect = savedRobotMap.imageWidth / savedRobotMap.imageHeight;
+    const maxMapWidth = Math.max(240, bodySize.width - minSideWidth);
+    const idealMapWidth = Math.round(innerHeight * mapAspect) + spacing.sm * 2;
+    landscapeMapAreaWidth = Math.min(idealMapWidth, maxMapWidth);
+  }
+
   return (
     <View style={styles.screen}>
       <AppHeader
@@ -340,7 +354,7 @@ export function GuidanceScreen({
             ? "Dẫn đường đến khu vực"
             : "Dẫn đường đến sách"
         }
-        subtitle="Bản đồ Gazebo 2D • vị trí và lộ trình robot trực tiếp"
+        subtitle="Bản đồ thư viện 2D • vị trí và lộ trình robot trực tiếp"
         onBack={handleBack}
         rightAccessory={
           showHeaderStatus ? (
@@ -369,9 +383,17 @@ export function GuidanceScreen({
           ) : undefined
         }
       />
-      <View style={isLandscape ? styles.bodyLandscape : styles.bodyPortrait}>
-        <View style={styles.mapArea}>
-          <GazeboMap2D
+      <View
+        onLayout={handleBodyLayout}
+        style={isLandscape ? styles.bodyLandscape : styles.bodyPortrait}
+      >
+        <View
+          style={[
+            styles.mapArea,
+            landscapeMapAreaWidth ? { width: landscapeMapAreaWidth, flex: 0 } : null,
+          ]}
+        >
+          <LibraryMap2D
             robot={robotPose}
             robotConnected={robotConnected}
             runtimeLabel={mapRuntimeLabel}
@@ -381,11 +403,8 @@ export function GuidanceScreen({
             selectedEndpointId={endpoint?.id}
             path={route}
             mapMetadata={selectedSavedRobotMap ?? undefined}
-            frameStyle={styles.mapFrame}
             fillContainer
             rotationAngle={(mapRotationDeg * Math.PI) / 180}
-            cropToContent
-            preserveAspectRatio="none"
             showMapTag={false}
             showScaleBar={false}
             testID="gazebo-guidance-map"
@@ -503,18 +522,11 @@ const styles = StyleSheet.create({
   mapArea: {
     flex: 1,
     minHeight: 0,
+    padding: spacing.sm,
     position: "relative",
-    backgroundColor: "#f1f5f9",
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
-  },
-  mapFrame: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
-    borderRadius: 0,
-    borderWidth: 0,
-    backgroundColor: "#f1f5f9",
   },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   headerStatus: {
@@ -567,7 +579,8 @@ const styles = StyleSheet.create({
     borderColor: colors.borderLight,
   },
   sidePanel: {
-    width: 290,
+    flex: 1,
+    minWidth: 290,
     backgroundColor: colors.surface,
     borderLeftWidth: 1,
     borderColor: colors.borderLight,

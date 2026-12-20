@@ -1,6 +1,6 @@
 import { Mic } from "lucide-react-native";
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, {
   Defs,
@@ -9,8 +9,9 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { useKioskStore } from "@/core/state";
+import { useMobileStore } from "@/core/state";
 import { useGlobalRobotUI } from "@/features/guidance/hooks/useGlobalRobotActivity";
+import { AdminPinModal } from "@/features/settings";
 import type { VoiceGuidanceStart } from "../hooks/useVoiceAgentSession";
 import { useNetworkStatus } from "@/platform/network";
 import { AppText } from "@/shared/ui";
@@ -20,7 +21,7 @@ import { LiBotActionMenu } from "../components/LiBotActionMenu";
 import { RobotFace, RobotFaceRef } from "../components/RobotFace";
 import { VoiceListeningModal } from "../components/VoiceListeningModal";
 import { IDLE_MENU_CONFIG } from "../constants/idleMenuConfig";
-import { useKioskVoiceCoordinator } from "../hooks/useKioskVoiceCoordinator";
+import { useMobileVoiceCoordinator } from "../hooks/useMobileVoiceCoordinator";
 
 export interface IdleAttractScreenProps {
   onNavigateToSearch: () => void;
@@ -39,19 +40,20 @@ export function IdleAttractScreen({
   onGuidanceStarted,
   onNavigateToSettings,
 }: IdleAttractScreenProps): React.ReactElement {
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const resetKioskSession = useKioskStore((state) => state.resetKioskSession);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
+  const resetMobileSession = useMobileStore((state) => state.resetMobileSession);
   const { isConnected } = useNetworkStatus();
   const { isTablet, isNarrowHeight, insets } = useResponsiveLayout();
   const robotUI = useGlobalRobotUI();
   const isMissionBusy = robotUI.mode === "BUSY_ON_MISSION";
 
   const robotFaceRef = useRef<RobotFaceRef>(null);
+  const [isPinModalVisible, setIsPinModalVisible] = useState(false);
   const isNavigatingRef = useRef(false);
 
   // Mở khóa chuyển màn hình mỗi khi quay lại màn hình Idle
   // Voice Coordinator: điều phối nhả/nhận mic giữa Vosk và Voice Agent có buffer an toàn
-  const voice = useKioskVoiceCoordinator({
+  const voice = useMobileVoiceCoordinator({
     isConnected,
     isBusy: isMissionBusy,
     onRecordInteraction: recordInteraction,
@@ -98,10 +100,10 @@ export function IdleAttractScreen({
     }, 1000);
 
     cancelVoiceRef.current();
-    resetKioskSession();
+    resetMobileSession();
     recordInteraction();
     onNavigateToSearch();
-  }, [onNavigateToSearch, recordInteraction, resetKioskSession]);
+  }, [onNavigateToSearch, recordInteraction, resetMobileSession]);
 
   // Single-flight navigation handler to facilities (Tìm khu vực)
   const handleNavigateToFacilities = useCallback(() => {
@@ -114,10 +116,10 @@ export function IdleAttractScreen({
     }, 1000);
 
     cancelVoiceRef.current();
-    resetKioskSession();
+    resetMobileSession();
     recordInteraction();
     onNavigateToFacilities();
-  }, [onNavigateToFacilities, recordInteraction, resetKioskSession]);
+  }, [onNavigateToFacilities, recordInteraction, resetMobileSession]);
 
   // Single-flight navigation handler to settings (Cài đặt)
   const handleNavigateToSettings = useCallback(() => {
@@ -130,10 +132,10 @@ export function IdleAttractScreen({
     }, 1000);
 
     cancelVoiceRef.current();
-    resetKioskSession();
+    resetMobileSession();
     recordInteraction();
     onNavigateToSettings?.();
-  }, [onNavigateToSettings, recordInteraction, resetKioskSession]);
+  }, [onNavigateToSettings, recordInteraction, resetMobileSession]);
 
   // Touching the robot face triggers the playful eye reaction without navigating
   const handleFaceTouch = useCallback(() => {
@@ -195,9 +197,19 @@ export function IdleAttractScreen({
       <LiBotActionMenu
         onSearchSelect={handleNavigateToSearch}
         onFacilitySelect={handleNavigateToFacilities}
-        onSettingsSelect={onNavigateToSettings ? handleNavigateToSettings : undefined}
-        onOpenPinModal={handleCloseVoice}
+        disabled={isMissionBusy}
       />
+
+      {onNavigateToSettings ? (
+        <AdminPinModal
+          visible={isPinModalVisible}
+          onSuccess={() => {
+            setIsPinModalVisible(false);
+            handleNavigateToSettings();
+          }}
+          onClose={() => setIsPinModalVisible(false)}
+        />
+      ) : null}
 
       {/* Independent Voice FAB (Bottom-Right, Safe Area aware) */}
       <Pressable
@@ -277,6 +289,12 @@ export function IdleAttractScreen({
         >
           <Pressable
             onPress={handleFaceTouch}
+            onLongPress={() => {
+              if (!onNavigateToSettings) return;
+              handleCloseVoice();
+              setIsPinModalVisible(true);
+            }}
+            delayLongPress={3000}
             accessible={false}
             style={[
               styles.faceTouchContainer,

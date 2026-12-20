@@ -1,60 +1,54 @@
 import { z } from "zod";
 
-export const robotPositionPayloadSchema = z.object({
+export const robotTelemetryUpdatedSchema = z.object({
   robotId: z.string(),
-  x: z.number(),
-  y: z.number(),
-  yaw: z.number(),
-});
+  pose: z.object({
+    x: z.number(),
+    y: z.number(),
+    yaw: z.number(),
+  }).nullable().optional(),
+  twist: z.object({
+    linearX: z.number(),
+    linearY: z.number(),
+    angularZ: z.number(),
+  }).nullable().optional(),
+  battery: z.number().nullable().optional(),
+  localizationState: z.string().optional(),
+  navigationState: z.string().optional(),
+  activeGoalId: z.string().nullable().optional(),
+  plannedPath: z.array(z.object({ x: z.number(), y: z.number() })).nullable().optional(),
+  mappingActive: z.boolean().optional(),
+  navigationActive: z.boolean().optional(),
+  navigationReady: z.boolean().optional(),
+  activeMapId: z.string().nullable().optional(),
+  isCharging: z.boolean().optional(),
+}).passthrough();
 
-export const robotStatusPayloadSchema = z.object({
+export const robotSessionUpdatedSchema = z.object({
   robotId: z.string(),
-  status: z.string(),
-});
+  connectionState: z.string().optional(),
+  localizationState: z.string().optional(),
+  desiredActiveMapId: z.string().nullable().optional(),
+  reportedActiveMapId: z.string().nullable().optional(),
+  batteryPct: z.number().nullable().optional(),
+  latestTelemetry: robotTelemetryUpdatedSchema.nullable().optional(),
+}).passthrough();
 
-export const robotBatteryPayloadSchema = z.object({
-  robotId: z.string(),
-  battery: z.number().min(0).max(100),
-});
+export const robotMapUpdatedSchema = z.object({
+  mapId: z.string().optional(),
+  robotId: z.string().optional(),
+}).passthrough();
 
-export const robotConnectionPayloadSchema = z.object({
-  robotId: z.string(),
-  connected: z.boolean(),
-});
-
-const NORMALIZED_JOB_STATUS: Record<
-  string,
-  "creating" | "active" | "completed" | "cancelled" | "failed"
-> = {
-  creating: "creating",
-  queued: "creating",
-  accepted: "creating",
-  active: "active",
-  running: "active",
-  waiting: "active",
-  cancel_requested: "active",
-  completed: "completed",
-  succeeded: "completed",
-  cancelled: "cancelled",
-  failed: "failed",
-};
-
-export const jobstatusPayloadSchema = z.object({
+export const jobStatusChangedSchema = z.object({
   jobId: z.string(),
-  status: z
-    .string()
-    .min(1)
-    .transform((val) => NORMALIZED_JOB_STATUS[val.toLowerCase()] ?? "active"),
-  rawStatus: z.string().optional(),
+  status: z.string().min(1),
   progress: z.number().min(0).max(100).optional(),
 }).passthrough();
 
-export const jobstepPayloadSchema = z.object({
+export const jobStepChangedSchema = z.object({
   jobId: z.string(),
-  step: z.string().optional(),
-  execution_mode: z.string().optional(),
   status: z.string().optional(),
-  currentStep: z.string().nullable().optional(),
+  currentStep: z.union([z.string(), z.number()]).nullable().optional(),
   stepRunId: z.string().nullable().optional(),
   currentStepName: z.string().nullable().optional(),
   currentStepType: z.string().nullable().optional(),
@@ -63,72 +57,50 @@ export const jobstepPayloadSchema = z.object({
   result: z.record(z.string(), z.unknown()).nullable().optional(),
   error: z.string().nullable().optional(),
   progress: z.number().min(0).max(100).optional(),
-}).passthrough().refine(
-  (payload) => typeof payload.step === "string" || typeof payload.status === "string",
-  { message: "JobStepChanged payload requires step or status." },
-);
-
-export const runtimeTelemetryPayloadSchema = z.object({
-  id: z.string(),
-  displayName: z.string(),
-  kind: z.string(),
-  connected: z.boolean(),
-  stale: z.boolean(),
-  armed: z.boolean(),
-  telemetry: z.object({
-    timestamp: z.string(),
-    pose: z.object({ x: z.number(), y: z.number(), yaw: z.number() }),
-    localizationState: z.string(),
-    navigationState: z.string(),
-    activeGoalId: z.string().nullable().optional(),
-    plannedPath: z.array(z.object({ x: z.number(), y: z.number() })).nullable().optional(),
-    error: z.string().nullable().optional(),
-    battery: z.number().nullable().optional(),
-    activeMapId: z.string().nullable().optional(),
-  }).nullable(),
 }).passthrough();
 
-export const autoChargeStartedPayloadSchema = z.object({
+export const autoChargeStartedSchema = z.object({
   jobId: z.string(),
-  runtimeId: z.string().optional(),
-  execution_mode: z.string().optional(),
+  robotId: z.string().optional(),
   status: z.string().optional(),
   batteryPercent: z.number().optional(),
 }).passthrough();
 
+export const mobileDeviceStatusChangedSchema = z.object({
+  robotId: z.string(),
+  isPaired: z.boolean(),
+  deviceId: z.string().nullable().optional(),
+  deviceName: z.string().nullable().optional(),
+  pairedAtUtc: z.string().nullable().optional(),
+}).passthrough();
+
 export type RealtimeEventName =
-  | "RobotPositionUpdated"
-  | "RobotStatusChanged"
-  | "RobotBatteryUpdated"
-  | "RobotConnectionChanged"
+  | "RobotTelemetryUpdated"
+  | "RobotSessionUpdated"
+  | "RobotMapUpdated"
   | "JobStatusChanged"
   | "JobStepChanged"
   | "AutoChargeStarted"
-  | "RobotTelemetryUpdated"
-  | "RuntimeConnectionChanged";
+  | "MobileDeviceStatusChanged";
 
 export interface RealtimeEventMap {
-  RobotPositionUpdated: z.infer<typeof robotPositionPayloadSchema>;
-  RobotStatusChanged: z.infer<typeof robotStatusPayloadSchema>;
-  RobotBatteryUpdated: z.infer<typeof robotBatteryPayloadSchema>;
-  RobotConnectionChanged: z.infer<typeof robotConnectionPayloadSchema>;
-  JobStatusChanged: z.infer<typeof jobstatusPayloadSchema>;
-  JobStepChanged: z.infer<typeof jobstepPayloadSchema>;
-  AutoChargeStarted: z.infer<typeof autoChargeStartedPayloadSchema>;
-  RobotTelemetryUpdated: z.infer<typeof runtimeTelemetryPayloadSchema>;
-  RuntimeConnectionChanged: z.infer<typeof runtimeTelemetryPayloadSchema>;
+  RobotTelemetryUpdated: z.infer<typeof robotTelemetryUpdatedSchema>;
+  RobotSessionUpdated: z.infer<typeof robotSessionUpdatedSchema>;
+  RobotMapUpdated: z.infer<typeof robotMapUpdatedSchema>;
+  JobStatusChanged: z.infer<typeof jobStatusChangedSchema>;
+  JobStepChanged: z.infer<typeof jobStepChangedSchema>;
+  AutoChargeStarted: z.infer<typeof autoChargeStartedSchema>;
+  MobileDeviceStatusChanged: z.infer<typeof mobileDeviceStatusChangedSchema>;
 }
 
 export const realtimeEventSchemas = {
-  RobotPositionUpdated: robotPositionPayloadSchema,
-  RobotStatusChanged: robotStatusPayloadSchema,
-  RobotBatteryUpdated: robotBatteryPayloadSchema,
-  RobotConnectionChanged: robotConnectionPayloadSchema,
-  JobStatusChanged: jobstatusPayloadSchema,
-  JobStepChanged: jobstepPayloadSchema,
-  AutoChargeStarted: autoChargeStartedPayloadSchema,
-  RobotTelemetryUpdated: runtimeTelemetryPayloadSchema,
-  RuntimeConnectionChanged: runtimeTelemetryPayloadSchema,
+  RobotTelemetryUpdated: robotTelemetryUpdatedSchema,
+  RobotSessionUpdated: robotSessionUpdatedSchema,
+  RobotMapUpdated: robotMapUpdatedSchema,
+  JobStatusChanged: jobStatusChangedSchema,
+  JobStepChanged: jobStepChangedSchema,
+  AutoChargeStarted: autoChargeStartedSchema,
+  MobileDeviceStatusChanged: mobileDeviceStatusChangedSchema,
 };
 
 export function validateRealtimePayload<T extends RealtimeEventName>(

@@ -1,4 +1,4 @@
-import { kioskTimeoutConfig } from "@/core/config";
+import { mobileIdleConfig } from "@/core/config";
 
 export const IDLE_MENU_CONFIG = {
   fabSize: 58,
@@ -8,7 +8,7 @@ export const IDLE_MENU_CONFIG = {
   // Voice recognition can take several seconds to produce a final Vietnamese
   // transcript. Keep the shared-kiosk safeguard, but give a real reader time
   // to answer a follow-up question without ending their Voice Agent session.
-  voiceModalAutoCloseMs: kioskTimeoutConfig.voiceModalInactivityMs,
+  voiceModalAutoCloseMs: mobileIdleConfig.voiceModalInactivityMs,
   zIndex: {
     backdrop: 90,
     fabMenu: 100,

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
-import { env } from "@/config";
+import { deriveServerEndpoints, env } from "@/config";
 import { useSettingsStore } from "@/features/settings/state/useSettingsStore";
-import { kioskTimeoutConfig } from "@/core/config";
+import { mobileAuthService } from "@/services/auth/mobileAuthService";
+import { mobileIdleConfig } from "@/core/config";
 import VoiceAudio, {
   addVoiceEventListener,
   stopSpeaking,
@@ -73,10 +74,18 @@ export interface UseVoiceAgentSessionOptions {
 
 /** Native Voice Agent audio transport. It only receives public LAN connection data. */
 export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) {
-  const settingsWsUrl = useSettingsStore((s) => s.settings.voiceWsUrl);
-  const settingsVoiceKioskId = useSettingsStore((s) => s.settings.voiceKioskId);
-  const activeWsUrl = (settingsWsUrl || env.voiceWsUrl || "").trim();
-  const activeVoiceKioskId = (settingsVoiceKioskId || env.voiceKioskId || "").trim();
+  const serverUrl = useSettingsStore((s) => s.settings.serverUrl);
+  const activeWsUrl = (
+    (() => {
+      try {
+        return deriveServerEndpoints(serverUrl)?.voiceWsUrl;
+      } catch {
+        return undefined;
+      }
+    })() ||
+    env.voiceWsUrl ||
+    ""
+  ).trim();
 
   const [status, setStatus] = useState<VoiceAgentStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +149,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       if (!wantsSessionRef.current) return;
       if (__DEV__) {
         console.warn(
-          `[useVoiceAgentSession] Voice response timeout (${kioskTimeoutConfig.voiceResponseTimeoutSeconds}s) exceeded without answer from AI backend.`,
+          `[useVoiceAgentSession] Voice response timeout (${mobileIdleConfig.voiceResponseTimeoutSeconds}s) exceeded without answer from AI backend.`,
         );
       }
       setError("Robot chưa phản hồi. Bạn có thể nói lại câu hỏi.");
@@ -148,7 +157,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       if (!isMutedRef.current) {
         void VoiceAudio?.resumeCapture();
       }
-    }, kioskTimeoutConfig.voiceResponseMs);
+    }, mobileIdleConfig.voiceResponseMs);
   }, [clearResponseTimer]);
 
   const armSpeakingTimeout = useCallback(() => {
@@ -157,7 +166,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       if (!wantsSessionRef.current) return;
       if (__DEV__) {
         console.warn(
-          `[useVoiceAgentSession] Voice speaking watchdog (${kioskTimeoutConfig.voiceSpeakingTimeoutSeconds}s) exceeded. Recovering from stuck speaking state.`,
+          `[useVoiceAgentSession] Voice speaking watchdog (${mobileIdleConfig.voiceSpeakingTimeoutSeconds}s) exceeded. Recovering from stuck speaking state.`,
         );
       }
       greetingInProgressRef.current = false;
@@ -166,13 +175,16 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       if (isConnectedRef.current && !isMutedRef.current) {
         void VoiceAudio?.resumeCapture();
       }
-    }, kioskTimeoutConfig.voiceSpeakingMs);
+    }, mobileIdleConfig.voiceSpeakingMs);
   }, [clearSpeakingTimer]);
 
   const connect = useCallback(async (connectOptions?: { preserveSpeakingStatus?: boolean }) => {
-    if (!activeWsUrl || !activeVoiceKioskId) {
+    const storedDevice = await mobileAuthService.getStoredDevice();
+    const deviceId = storedDevice?.deviceId?.trim() || "";
+    const robotId = storedDevice?.robotId?.trim() || undefined;
+    if (!activeWsUrl || !deviceId || !robotId) {
       throw new Error(
-        "Chưa cấu hình Voice WS URL và Voice Kiosk ID.",
+        "Thiết bị chưa được ghép nối với robot hoặc chưa cấu hình kết nối giọng nói.",
       );
     }
     if (!VoiceAudio) {
@@ -183,8 +195,8 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
     if (!connectOptions?.preserveSpeakingStatus) {
       setStatus("connecting");
     }
-    await VoiceAudio.connect(activeWsUrl, activeVoiceKioskId);
-  }, [activeWsUrl, activeVoiceKioskId]);
+    await VoiceAudio.connect(activeWsUrl, deviceId, robotId);
+  }, [activeWsUrl]);
 
   const reconnect = useCallback(async () => {
     while (
@@ -383,18 +395,42 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
           return;
         }
         case "guidance_started": {
-          const { jobId, guidanceKind, startStatus, destinationId, destinationName } = event;
-          const execution_mode = event.execution_mode?.trim() || event.runtimeId?.trim();
-          if (!jobId || !destinationId || !destinationName || !execution_mode ||
+          const { jobId, startStatus, destinationId, destinationName } = event;
+          const guidanceKind =
+            event.guidanceKind ??
+            (event.workflowCode === "SEARCH_AND_GUIDE_TO_BOOK"
+              ? "BOOK_GUIDANCE"
+              : event.workflowCode === "SEARCH_AND_GUIDE_TO_FACILITY"
+                ? "LOCATION_GUIDANCE"
+                : undefined);
+          const execution_mode =
+            event.execution_mode?.trim() ||
+            event.runtimeId?.trim() ||
+            event.robotId?.trim();
+          if (
+            !jobId ||
+            !destinationId ||
+            !destinationName ||
+            !execution_mode ||
             (guidanceKind !== "BOOK_GUIDANCE" && guidanceKind !== "LOCATION_GUIDANCE") ||
-            (startStatus !== "ACCEPTED" && startStatus !== "FAILED")) return;
+            (startStatus !== "ACCEPTED" && startStatus !== "FAILED")
+          ) {
+            return;
+          }
           clearResponseTimer();
           clearSpeakingTimer();
           if (startStatus === "FAILED") {
             setError("Robot chưa sẵn sàng để dẫn đường lúc này.");
             return;
           }
-          setGuidanceStart({ jobId, guidanceKind, startStatus, destinationId, destinationName, execution_mode });
+          setGuidanceStart({
+            jobId,
+            guidanceKind,
+            startStatus,
+            destinationId,
+            destinationName,
+            execution_mode,
+          });
           return;
         }
         case "disconnected":
@@ -500,9 +536,9 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
     try {
       await requestMicrophonePermission();
       if (!wantsSessionRef.current) return;
-      if (!activeWsUrl || !activeVoiceKioskId) {
+      if (!activeWsUrl) {
         throw new Error(
-          "Chưa cấu hình Voice WS URL và Voice Kiosk ID.",
+          "Chưa cấu hình địa chỉ kết nối trợ lý giọng nói.",
         );
       }
       if (!VoiceAudio) {
@@ -539,7 +575,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       );
       setStatus("error");
     }
-  }, [activeVoiceKioskId, activeWsUrl, armSpeakingTimeout, clearSpeakingTimer, connect, resetLocalSession]);
+  }, [activeWsUrl, armSpeakingTimeout, clearSpeakingTimer, connect, resetLocalSession]);
 
   useEffect(() => {
     const subscription = addVoiceEventListener(handleEvent);

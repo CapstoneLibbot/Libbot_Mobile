@@ -18,9 +18,9 @@ import {
   View,
 } from "react-native";
 import { appQueryClient } from "@/core/providers/QueryProvider";
-import { queryKeys, useKioskStore } from "@/core/state";
-import { kioskTimeoutConfig } from "@/core/config";
-import { bookGuidanceApi } from "@/features/guidance/api/bookGuidance.api";
+import { queryKeys, useMobileStore } from "@/core/state";
+import { mobileIdleConfig } from "@/core/config";
+import { mobileApi } from "@/services/api/mobileApi";
 import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import { AppButton, AppText } from "@/shared/ui";
@@ -150,12 +150,37 @@ function ToolResultCards({
                 <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
                   {book.author || "Không rõ tác giả"}
                 </AppText>
+                {(book.floorName || book.shelfName || book.levelNumber != null) ? (
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {[
+                      book.floorName,
+                      book.shelfName
+                        ? (/^kệ\b/i.test(book.shelfName.trim()) ? book.shelfName : `Kệ ${book.shelfName}`)
+                        : null,
+                      book.levelNumber != null ? `Ngăn ${book.levelNumber}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" • ")}
+                  </AppText>
+                ) : null}
                 <AppText
                   variant="caption"
-                  color={colors.primary}
+                  color={book.canGuide ? colors.primary : colors.textSecondary}
                   numberOfLines={1}
                 >
-                  {book.canGuide ? "Có thể dẫn đường" : "Chưa thể dẫn đường"}
+                  {book.guidanceStatus === "READY"
+                    ? "Sẵn sàng dẫn đường"
+                    : book.guidanceStatus === "DIFFERENT_FLOOR"
+                      ? "Ở tầng khác"
+                      : book.guidanceStatus === "SHELF_NOT_MAPPED"
+                        ? "Kệ chưa gắn bản đồ"
+                        : book.guidanceStatus === "OUT_OF_STOCK"
+                          ? "Hết sách khả dụng"
+                          : book.guidanceStatus === "ROBOT_NOT_READY"
+                            ? "Robot chưa sẵn sàng"
+                            : book.canGuide
+                              ? "Có thể dẫn đường"
+                              : "Chưa thể dẫn đường"}
                 </AppText>
               </View>
             </Pressable>
@@ -193,8 +218,25 @@ function ToolResultCards({
                 <AppText variant="body" style={styles.resultTitle} numberOfLines={2}>
                   {location.name}
                 </AppText>
-                <AppText variant="caption" color={colors.primary} numberOfLines={1}>
-                  {location.canGuide ? "Có thể dẫn đường" : "Chưa thể dẫn đường"}
+                {location.floorName ? (
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {location.floorName}
+                  </AppText>
+                ) : null}
+                <AppText
+                  variant="caption"
+                  color={location.canGuide ? colors.primary : colors.textSecondary}
+                  numberOfLines={1}
+                >
+                  {location.guidanceStatus === "READY"
+                    ? "Sẵn sàng dẫn đường"
+                    : location.guidanceStatus === "DIFFERENT_FLOOR"
+                      ? "Ở tầng khác"
+                      : location.guidanceStatus === "ROBOT_NOT_READY"
+                        ? "Robot chưa sẵn sàng"
+                        : location.canGuide
+                          ? "Có thể dẫn đường"
+                          : "Chưa thể dẫn đường"}
                 </AppText>
               </View>
             </Pressable>
@@ -267,8 +309,8 @@ function VoiceListeningModalInner({
   waitForMicRelease,
   activation = "manual",
 }: Omit<VoiceListeningModalProps, "visible">): React.ReactElement {
-  const recordInteraction = useKioskStore((state) => state.recordInteraction);
-  const setVoiceActive = useKioskStore((state) => state.setVoiceActive);
+  const recordInteraction = useMobileStore((state) => state.recordInteraction);
+  const setVoiceActive = useMobileStore((state) => state.setVoiceActive);
   const { width, height, insets } = useResponsiveLayout();
   const {
     status,
@@ -370,16 +412,11 @@ function VoiceListeningModalInner({
     if (guidanceHandledJobRef.current === guidanceStart.jobId) return;
     guidanceHandledJobRef.current = guidanceStart.jobId;
     const sessionToStart = guidanceStart;
-    // Prefetch endpoint and map metadata while closing the voice session so GuidanceScreen renders smoothly.
+    // Prefetch robot context while closing the voice session so GuidanceScreen renders smoothly.
     void appQueryClient.prefetchQuery({
-      queryKey: queryKeys.endpoints.detail(sessionToStart.destinationId),
-      queryFn: () => bookGuidanceApi.getEndpoint(sessionToStart.destinationId),
-      staleTime: 5 * 60_000,
-    });
-    void appQueryClient.prefetchQuery({
-      queryKey: queryKeys.maps.latest(),
-      queryFn: () => bookGuidanceApi.getLatestRobotMap(),
-      staleTime: 5 * 60_000,
+      queryKey: ["mobile", "context"] as const,
+      queryFn: () => mobileApi.getContext(),
+      staleTime: 60_000,
     });
     setVoiceActive(false);
     void stop().finally(() => {
@@ -418,19 +455,19 @@ function VoiceListeningModalInner({
     if (status !== "listening" || isMuted) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleNextCheck = () => {
-      const lastAt = useKioskStore.getState().lastInteractionAt;
+      const lastAt = useMobileStore.getState().lastInteractionAt;
       const elapsed = Math.max(0, Date.now() - lastAt);
       const remaining = Math.max(
         500,
-        kioskTimeoutConfig.voiceModalInactivityMs - elapsed,
+        mobileIdleConfig.voiceModalInactivityMs - elapsed,
       );
       timer = setTimeout(() => {
         const currentElapsed =
-          Date.now() - useKioskStore.getState().lastInteractionAt;
-        if (currentElapsed >= kioskTimeoutConfig.voiceModalInactivityMs) {
+          Date.now() - useMobileStore.getState().lastInteractionAt;
+        if (currentElapsed >= mobileIdleConfig.voiceModalInactivityMs) {
           if (__DEV__) {
             console.log(
-              `[VoiceListeningModal] Inactivity timeout (${kioskTimeoutConfig.voiceModalInactivitySeconds}s) reached without voice activity. Auto-closing modal.`,
+              `[VoiceListeningModal] Inactivity timeout (${mobileIdleConfig.voiceModalInactivitySeconds}s) reached without voice activity. Auto-closing modal.`,
             );
           }
           void handleClose();

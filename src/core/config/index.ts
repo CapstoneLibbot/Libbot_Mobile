@@ -1,3 +1,3 @@
 export * from "./runtimeConfig";
-export * from "./kioskTimeoutConfig";
+export * from "./mobileIdleConfig";
 

@@ -1,5 +1,6 @@
 import * as signalR from "@microsoft/signalr";
 import { env } from "@/config/env";
+import { mobileAuthService } from "@/services/auth/mobileAuthService";
 import {
   RealtimeEventMap,
   RealtimeEventName,
@@ -13,8 +14,10 @@ export type RealtimeCallback<T extends RealtimeEventName> = (
 export class SignalRClient {
   private connection: signalR.HubConnection | null = null;
   private listeners: Map<string, Set<(raw: unknown) => void>> = new Map();
-  private runtimeGroups = new Set<string>();
+  private robotGroups = new Set<string>();
+  private mapGroups = new Set<string>();
   private customHubUrl: string | null = null;
+  private connectPromise: Promise<void> | null = null;
 
   setHubUrl(url: string | null): void {
     this.customHubUrl = url;
@@ -42,29 +45,45 @@ export class SignalRClient {
 
   async connect(): Promise<void> {
     if (this.connection?.state === signalR.HubConnectionState.Connected) return;
+    if (this.connectPromise) return this.connectPromise;
     if (!env.apiBaseUrl && !env.signalRUrl) throw new Error("SignalR URL is not configured.");
 
     const hubUrl = this.getHubUrl();
 
-    this.connection = new signalR.HubConnectionBuilder()
-      .withUrl(hubUrl)
-      .withAutomaticReconnect()
-      .build();
+    this.connectPromise = (async () => {
+      const conn = new signalR.HubConnectionBuilder()
+        .withUrl(hubUrl, {
+          accessTokenFactory: () => mobileAuthService.getAccessToken(),
+        })
+        .withAutomaticReconnect()
+        .build();
 
-    this.attachListeners(this.connection);
-    this.connection.onreconnected(async () => {
-      for (const execution_mode of this.runtimeGroups) {
-        try { await this.connection?.invoke("SubscribeRuntime", execution_mode); } catch { /* REST polling remains available. */ }
+      this.connection = conn;
+      this.attachListeners(conn);
+      conn.onreconnected(async () => {
+        for (const robotId of this.robotGroups) {
+          try { await conn.invoke("SubscribeRobot", robotId); } catch { /* ignore */ }
+        }
+        for (const mapId of this.mapGroups) {
+          try { await conn.invoke("SubscribeMap", mapId); } catch { /* ignore */ }
+        }
+      });
+
+      try {
+        await conn.start();
+        for (const robotId of this.robotGroups) await conn.invoke("SubscribeRobot", robotId);
+        for (const mapId of this.mapGroups) await conn.invoke("SubscribeMap", mapId);
+      } catch (error) {
+        if (this.connection === conn) {
+          this.connection = null;
+        }
+        throw error;
+      } finally {
+        this.connectPromise = null;
       }
-    });
+    })();
 
-    try {
-      await this.connection.start();
-      for (const execution_mode of this.runtimeGroups) await this.connection.invoke("SubscribeRuntime", execution_mode);
-    } catch (error) {
-      this.connection = null;
-      throw error;
-    }
+    return this.connectPromise;
   }
 
   async disconnect(): Promise<void> {
@@ -73,7 +92,8 @@ export class SignalRClient {
     await this.connection.stop();
     this.connection = null;
     this.listeners.clear();
-    this.runtimeGroups.clear();
+    this.robotGroups.clear();
+    this.mapGroups.clear();
   }
 
   on<T extends RealtimeEventName>(
@@ -127,16 +147,31 @@ export class SignalRClient {
     return this.connection.invoke(methodName, ...args);
   }
 
-  async subscribeRuntime(execution_mode: string): Promise<void> {
-    this.runtimeGroups.add(execution_mode);
+  async subscribeRobot(robotId: string): Promise<void> {
+    if (!robotId) return;
+    this.robotGroups.add(robotId);
     await this.connect();
-    await this.connection!.invoke("SubscribeRuntime", execution_mode);
+    await this.connection!.invoke("SubscribeRobot", robotId);
   }
 
-  async unsubscribeRuntime(execution_mode: string): Promise<void> {
-    this.runtimeGroups.delete(execution_mode);
+  async unsubscribeRobot(robotId: string): Promise<void> {
+    this.robotGroups.delete(robotId);
     if (this.connection?.state === signalR.HubConnectionState.Connected) {
-      await this.connection.invoke("UnsubscribeRuntime", execution_mode);
+      await this.connection.invoke("UnsubscribeRobot", robotId);
+    }
+  }
+
+  async subscribeMap(mapId: string): Promise<void> {
+    if (!mapId) return;
+    this.mapGroups.add(mapId);
+    await this.connect();
+    await this.connection!.invoke("SubscribeMap", mapId);
+  }
+
+  async unsubscribeMap(mapId: string): Promise<void> {
+    this.mapGroups.delete(mapId);
+    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+      await this.connection.invoke("UnsubscribeMap", mapId);
     }
   }
 

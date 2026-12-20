@@ -55,22 +55,20 @@ describe("SignalR Client and Specific Cleanup Subscriptions (src/platform)", () 
     client.setConnectionForTesting(mockConnection);
 
     const listener = vi.fn();
-    client.on("RobotPositionUpdated", listener);
+    client.on("RobotTelemetryUpdated", listener);
 
     expect(capturedHandler).not.toBeNull();
 
-    // Send malformed payload (missing x, y, yaw, invalid types)
-    capturedHandler!({ robotId: "R-01", invalid: true });
+    // Send malformed payload (missing robotId, invalid types)
+    capturedHandler!({ invalid: true });
     expect(listener).not.toHaveBeenCalled();
 
     // Send valid payload
-    capturedHandler!({ robotId: "R-01", x: 10.5, y: 5.2, yaw: 0.1 });
+    capturedHandler!({ robotId: "R-01", pose: { x: 10.5, y: 5.2, yaw: 0.1 } });
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith({
       robotId: "R-01",
-      x: 10.5,
-      y: 5.2,
-      yaw: 0.1,
+      pose: { x: 10.5, y: 5.2, yaw: 0.1 },
     });
   });
 
@@ -108,7 +106,7 @@ describe("SignalR Client and Specific Cleanup Subscriptions (src/platform)", () 
     expect(stepListener).toHaveBeenCalledTimes(1);
     expect(statusListener).toHaveBeenCalledWith({
       jobId: "job-1",
-      status: "completed",
+      status: "SUCCEEDED",
     });
   });
 });

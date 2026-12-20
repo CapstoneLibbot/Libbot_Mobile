@@ -1,27 +1,34 @@
 import { useEffect, useRef } from "react";
-import { env } from "@/config";
+import { deriveServerEndpoints, env } from "@/config";
+import { useMobileStore } from "@/core/state";
 import { useSettingsStore } from "@/features/settings/state/useSettingsStore";
 import { useNetworkStatus } from "@/platform/network";
+import { mobileAuthService } from "@/services/auth/mobileAuthService";
 import VoiceAudio, { addVoiceEventListener } from "voice-audio";
 
 const INITIAL_RECONNECT_DELAY_MS = 2_000;
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
 /**
- * Giữ một WebSocket connection sẵn sàng tới Voice Agent server khi kiosk hoạt động.
- * - Không mở microphone, chỉ mở sẵn kênh truyền tải WebSocket để người dùng chạm hoặc nói Wake Word là tương tác được ngay.
- * - Tự động dừng reconnect khi thiết bị mất kết nối mạng.
- * - Áp dụng exponential backoff khi gặp sự cố mạng (2s -> 4s -> 8s -> tối đa 30s).
+ * Giữ một WebSocket connection sẵn sàng tới Voice Agent server khi thiết bị đã ghép nối.
  */
 export function VoiceWarmConnection(): null {
   const { isConnected } = useNetworkStatus();
+  const pairingStatus = useMobileStore((s) => s.pairingStatus);
   const retryAttemptRef = useRef(0);
-  const voiceWsUrl = useSettingsStore((s) => s.settings.voiceWsUrl) || env.voiceWsUrl;
-  const voiceKioskId = useSettingsStore((s) => s.settings.voiceKioskId) || env.voiceKioskId;
+  const serverUrl = useSettingsStore((s) => s.settings.serverUrl);
+  const voiceWsUrl =
+    (() => {
+      try {
+        return deriveServerEndpoints(serverUrl)?.voiceWsUrl;
+      } catch {
+        return undefined;
+      }
+    })() || env.voiceWsUrl;
 
   useEffect(() => {
     const audio = VoiceAudio;
-    if (!audio || !voiceWsUrl || !voiceKioskId || !isConnected) {
+    if (!audio || !voiceWsUrl || !isConnected || pairingStatus !== "paired") {
       return;
     }
 
@@ -30,21 +37,24 @@ export function VoiceWarmConnection(): null {
 
     const warm = () => {
       if (disposed) return;
-      void audio
-        .connect(voiceWsUrl, voiceKioskId)
-        .then(() => {
-          retryAttemptRef.current = 0;
-        })
-        .catch(() => {
-          if (!disposed) {
-            const delay = Math.min(
-              INITIAL_RECONNECT_DELAY_MS * 2 ** retryAttemptRef.current,
-              MAX_RECONNECT_DELAY_MS,
-            );
-            retryAttemptRef.current += 1;
-            reconnectTimer = setTimeout(warm, delay);
-          }
-        });
+      void mobileAuthService.getStoredDevice().then((storedDevice) => {
+        if (disposed || !storedDevice?.deviceId || !storedDevice.robotId) return;
+        return audio
+          .connect(voiceWsUrl, storedDevice.deviceId, storedDevice.robotId)
+          .then(() => {
+            retryAttemptRef.current = 0;
+          })
+          .catch(() => {
+            if (!disposed) {
+              const delay = Math.min(
+                INITIAL_RECONNECT_DELAY_MS * 2 ** retryAttemptRef.current,
+                MAX_RECONNECT_DELAY_MS,
+              );
+              retryAttemptRef.current += 1;
+              reconnectTimer = setTimeout(warm, delay);
+            }
+          });
+      });
     };
 
     const subscription = addVoiceEventListener((event) => {
@@ -64,7 +74,7 @@ export function VoiceWarmConnection(): null {
       subscription?.remove();
       void audio.disconnect();
     };
-  }, [isConnected, voiceWsUrl, voiceKioskId]);
+  }, [isConnected, pairingStatus, voiceWsUrl]);
 
   return null;
 }

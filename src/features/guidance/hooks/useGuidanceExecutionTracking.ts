@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signalRClient } from "@/platform/realtime";
-import { bookGuidanceApi, type BookGuidanceExecution } from "../api/bookGuidance.api";
-import { facilityGuidanceApi } from "@/features/facilities/api/facilityGuidance.api";
+import { mobileApi } from "@/services/api/mobileApi";
+import type { BookGuidanceExecution } from "../types/guidance.types";
 import type { GuidanceSession } from "../types/guidance.types";
 import type { useGuidanceAnnouncer } from "./useGuidanceAnnouncer";
-
-const CONNECTED_EXECUTION_POLL_MS = 5_000;
 
 export function getWorkflowFailureDetails(execution?: BookGuidanceExecution | null): {
   step?: string;
@@ -94,10 +92,7 @@ export function useGuidanceExecutionTracking({
 }: UseGuidanceExecutionTrackingOptions) {
   const [execution, setExecution] = useState<BookGuidanceExecution | null>(null);
   const latestExecutionRef = useRef<BookGuidanceExecution | null>(null);
-  const pollInFlight = useRef(false);
-  const completionPosted = useRef(false);
   const feedbackNavigated = useRef(false);
-  const lastPollAtRef = useRef(0);
   const announcerRef = useRef(announcer);
   const onGoToFeedbackRef = useRef(onGoToFeedback);
   const onErrorMessageRef = useRef(onErrorMessage);
@@ -107,24 +102,6 @@ export function useGuidanceExecutionTracking({
     onGoToFeedbackRef.current = onGoToFeedback;
     onErrorMessageRef.current = onErrorMessage;
   }, [announcer, onGoToFeedback, onErrorMessage]);
-
-  const guidanceKind = activeSession?.guidanceKind;
-  const postCompletion = useCallback(
-    async (jobId: string, succeeded: boolean, message?: string) => {
-      if (completionPosted.current) return;
-      completionPosted.current = true;
-      try {
-        if (guidanceKind === "LOCATION_GUIDANCE") {
-          await facilityGuidanceApi.complete(jobId, succeeded, message);
-        } else {
-          await bookGuidanceApi.complete(jobId, succeeded, message);
-        }
-      } catch {
-        /* Workflow state remains authoritative in the UI. */
-      }
-    },
-    [guidanceKind],
-  );
 
   useEffect(() => {
     if (!activeSession || activeSession.terminalStatus) return;
@@ -145,7 +122,7 @@ function extractNotifySpeech(
   return { key, message };
 }
 
-    const handleState = (state: BookGuidanceExecution, fromRealtime: boolean) => {
+    const handleState = (state: BookGuidanceExecution) => {
       if (!mounted) return;
       latestExecutionRef.current = state;
       setExecution(state);
@@ -161,23 +138,16 @@ function extractNotifySpeech(
         if (feedbackNavigated.current) return;
         feedbackNavigated.current = true;
         setSession({ ...activeSession, terminalStatus: "COMPLETED" });
-        if (!fromRealtime) {
-          void postCompletion(activeSession.jobId, true);
-        }
         announcerRef.current.announceArrival(() => {
           onGoToFeedbackRef.current(activeSession.jobId);
         });
       } else if (normalized === "failed" || normalized === "cancelled") {
         if (feedbackNavigated.current) return;
         feedbackNavigated.current = true;
-        const failureMessage = formatWorkflowFailure(state);
         setSession({
           ...activeSession,
           terminalStatus: normalized === "cancelled" ? "CANCELLED" : "FAILED",
         });
-        if (!fromRealtime) {
-          void postCompletion(activeSession.jobId, false, failureMessage);
-        }
         announcerRef.current.announceError(() => {
           onGoToFeedbackRef.current(activeSession.jobId);
         });
@@ -186,80 +156,54 @@ function extractNotifySpeech(
 
     const unsubscribeStep = signalRClient.on("JobStepChanged", (payload) => {
       if (payload.jobId !== activeSession.jobId || !payload.status) return;
-      handleState(
-        {
-          status: payload.status,
-          currentStep: payload.currentStep ?? payload.step ?? null,
-          stepRunId: payload.stepRunId ?? null,
-          currentStepType: payload.currentStepType ?? null,
-          expectedEventType: payload.expectedEventType ?? null,
-          allowedValues: payload.allowedValues,
-          result: (payload.result as BookGuidanceExecution["result"]) ?? null,
-          error: payload.error ?? null,
-        },
-        true,
-      );
+      handleState({
+        status: payload.status,
+        currentStep: payload.currentStep != null ? String(payload.currentStep) : null,
+        stepRunId: payload.stepRunId ?? null,
+        currentStepType: payload.currentStepType ?? null,
+        expectedEventType: payload.expectedEventType ?? null,
+        allowedValues: payload.allowedValues,
+        result: (payload.result as BookGuidanceExecution["result"]) ?? null,
+        error: payload.error ?? null,
+      });
     });
 
     const unsubscribeStatus = signalRClient.on("JobStatusChanged", (payload) => {
       if (payload.jobId !== activeSession.jobId) return;
-      handleState(
-        {
-          ...(latestExecutionRef.current ?? {}),
-          status: payload.status,
-        },
-        true,
-      );
+      handleState({
+        ...(latestExecutionRef.current ?? {}),
+        status: payload.status,
+      });
     });
 
-    const tick = async (force = false) => {
-      if (!mounted || pollInFlight.current) return;
-      const realtimeConnected = signalRClient.getConnection()?.state === "Connected";
-      if (!force && realtimeConnected && Date.now() - lastPollAtRef.current < CONNECTED_EXECUTION_POLL_MS) {
-        return;
-      }
-      pollInFlight.current = true;
-      lastPollAtRef.current = Date.now();
-      try {
-        const state =
-          activeSession.guidanceKind === "LOCATION_GUIDANCE"
-            ? await facilityGuidanceApi.getExecution(activeSession.jobId)
-            : await bookGuidanceApi.getExecution(activeSession.jobId);
-        handleState(state, false);
-      } catch (error: unknown) {
+    void mobileApi
+      .getJobProgress(activeSession.jobId)
+      .then((progress) => {
+        if (!mounted) return;
+        handleState({
+          status: progress.status,
+          currentStep: progress.currentStep != null ? String(progress.currentStep) : null,
+          currentStepType: progress.currentStepType ?? null,
+          error: progress.error ?? null,
+        });
+      })
+      .catch((error: unknown) => {
         if (mounted && onErrorMessageRef.current) {
-          const msg =
-            error instanceof Error
-              ? error.message
-              : "Không thể kết nối với robot.";
-          onErrorMessageRef.current(msg);
+          onErrorMessageRef.current(
+            error instanceof Error ? error.message : "Không thể kết nối với robot.",
+          );
         }
-      } finally {
-        pollInFlight.current = false;
-      }
-    };
+      });
 
-    void tick(true);
-    const timer = setInterval(() => {
-      void tick(false);
-    }, pollIntervalMs);
     return () => {
       mounted = false;
-      clearInterval(timer);
       unsubscribeStep();
       unsubscribeStatus();
     };
-  }, [
-    activeSession,
-    pollIntervalMs,
-    postCompletion,
-    setSession,
-  ]);
+  }, [activeSession, setSession]);
 
   const resetTracking = useCallback(() => {
-    completionPosted.current = false;
     feedbackNavigated.current = false;
-    lastPollAtRef.current = 0;
     latestExecutionRef.current = null;
     setExecution(null);
   }, []);

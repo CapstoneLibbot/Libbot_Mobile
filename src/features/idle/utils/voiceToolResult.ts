@@ -19,23 +19,23 @@ export type VoiceToolResult =
     };
 
 function isBook(value: unknown): value is VoiceBookResult {
-  return Boolean(
-    value &&
-    typeof value === "object" &&
-    typeof (value as VoiceBookResult).bookId === "string" &&
-    typeof (value as VoiceBookResult).title === "string" &&
-    typeof (value as VoiceBookResult).author === "string" &&
-    typeof (value as VoiceBookResult).canGuide === "boolean",
+  if (!value || typeof value !== "object") return false;
+  const v = value as VoiceBookResult;
+  return (
+    typeof v.bookId === "string" &&
+    typeof v.title === "string" &&
+    typeof v.author === "string" &&
+    typeof v.canGuide === "boolean"
   );
 }
 
 function isLocation(value: unknown): value is VoiceLocationResult {
-  return Boolean(
-    value &&
-    typeof value === "object" &&
-    typeof (value as VoiceLocationResult).endpointId === "string" &&
-    typeof (value as VoiceLocationResult).name === "string" &&
-    typeof (value as VoiceLocationResult).canGuide === "boolean",
+  if (!value || typeof value !== "object") return false;
+  const v = value as VoiceLocationResult;
+  return (
+    typeof v.endpointId === "string" &&
+    typeof v.name === "string" &&
+    typeof v.canGuide === "boolean"
   );
 }
 

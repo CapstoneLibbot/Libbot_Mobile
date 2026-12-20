@@ -1,2 +1,2 @@
-export * from "./kioskStore";
+export * from "./mobileStore";
 export * from "./queryKeys";

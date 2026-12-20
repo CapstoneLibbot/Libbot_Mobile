@@ -1,1 +1,1 @@
-export * from "./useKioskOrientation";
+export * from "./useMobileOrientation";

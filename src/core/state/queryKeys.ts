@@ -17,7 +17,6 @@ export const queryKeys = {
   },
   maps: {
     all: ["maps"] as const,
-    latest: () => ["maps", "latest"] as const,
     detail: (mapId: string) => ["maps", "detail", mapId] as const,
     endpoints: (mapId: string) => ["maps", "endpoints", mapId] as const,
     zones: (mapId: string) => ["maps", "zones", mapId] as const,
@@ -25,8 +24,5 @@ export const queryKeys = {
   endpoints: {
     all: ["endpoints"] as const,
     detail: (endpointId: string) => ["endpoints", "detail", endpointId] as const,
-  },
-  runtimes: {
-    all: ["robot-runtimes"] as const,
   },
 } as const;

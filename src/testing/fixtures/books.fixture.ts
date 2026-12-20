@@ -1,4 +1,4 @@
-import { Book } from "@/features/catalog/types/catalog.types";
+import { Book } from "@/features/books/types/book.types";
 
 export const booksFixture: Book[] = [
   {

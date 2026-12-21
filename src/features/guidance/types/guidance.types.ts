@@ -54,7 +54,7 @@ export interface GuidanceJob {
 
 export interface GuidanceSession {
   jobId: string;
-  execution_mode: string;
+  robotId: string;
   destinationId: string;
   destinationName: string;
   guidanceKind: GuidanceKind;

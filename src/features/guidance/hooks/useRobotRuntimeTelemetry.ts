@@ -56,8 +56,7 @@ export function useRobotRuntimeTelemetry(requestedRobotId?: string): {
 
   useEffect(() => {
     let mounted = true;
-    let subscribedRobotId =
-      requestedRobotId && requestedRobotId !== "real" ? requestedRobotId : "";
+    let subscribedRobotId = requestedRobotId ?? "";
     let subscribedMapId = "";
 
     const unsubTelemetry = signalRClient.on("RobotTelemetryUpdated", (payload) => {

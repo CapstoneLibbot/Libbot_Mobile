@@ -66,7 +66,7 @@ export function GuidanceScreen({
   const setSession = useMobileStore((state) => state.setActiveGuidanceSession);
   const recordInteraction = useMobileStore((state) => state.recordInteraction);
   const { runtime, context } = useRobotRuntimeTelemetry();
-  const execution_mode = context?.robotId ?? "";
+  const selectedRobotId = context?.robotId ?? "";
 
   const endpoint = useMemo(() => {
     const matched = context?.endpoints?.find((ep) => ep.id === endpointId);
@@ -124,7 +124,7 @@ export function GuidanceScreen({
         : null,
     [endpoint],
   );
-  const runtimeMatchesSelection = runtime?.id === execution_mode;
+  const runtimeMatchesSelection = runtime?.id === selectedRobotId;
   const robotConnected = Boolean(runtimeMatchesSelection && runtime?.connected && !runtime?.stale);
   const selectedSavedRobotMap = savedRobotMap;
   const robotPose = runtimeMatchesSelection
@@ -189,7 +189,7 @@ export function GuidanceScreen({
     setActionErrorMessage(null);
     try {
       const mapId = context?.activeMapId || endpoint.mapId;
-      const robotId = context?.robotId || execution_mode;
+      const robotId = context?.robotId || selectedRobotId;
       const workflowId =
         effectiveKind === "LOCATION_GUIDANCE"
           ? context?.facilityGuidanceWorkflowId
@@ -227,7 +227,7 @@ export function GuidanceScreen({
 
       const next: GuidanceSession = {
         jobId: created.id,
-        execution_mode: robotId,
+        robotId,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,
         guidanceKind: effectiveKind,
@@ -252,7 +252,7 @@ export function GuidanceScreen({
     initialQuery,
     recordInteraction,
     resetTracking,
-    execution_mode,
+    selectedRobotId,
     runtimeReady,
     setSession,
   ]);

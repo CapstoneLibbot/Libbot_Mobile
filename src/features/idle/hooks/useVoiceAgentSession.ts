@@ -38,7 +38,7 @@ export interface VoiceGuidanceStart {
   startStatus: GuidanceStartStatus;
   destinationId: string;
   destinationName: string;
-  execution_mode: string;
+  robotId: string;
 }
 
 const MAX_RECONNECT_ATTEMPTS = 3;
@@ -403,15 +403,15 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
               : event.workflowCode === "SEARCH_AND_GUIDE_TO_FACILITY"
                 ? "LOCATION_GUIDANCE"
                 : undefined);
-          const execution_mode =
+          const robotId =
+            event.robotId?.trim() ||
             event.execution_mode?.trim() ||
-            event.runtimeId?.trim() ||
-            event.robotId?.trim();
+            event.runtimeId?.trim();
           if (
             !jobId ||
             !destinationId ||
             !destinationName ||
-            !execution_mode ||
+            !robotId ||
             (guidanceKind !== "BOOK_GUIDANCE" && guidanceKind !== "LOCATION_GUIDANCE") ||
             (startStatus !== "ACCEPTED" && startStatus !== "FAILED")
           ) {
@@ -429,7 +429,7 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
             startStatus,
             destinationId,
             destinationName,
-            execution_mode,
+            robotId,
           });
           return;
         }

@@ -2,6 +2,7 @@ import { Info, MapPin } from "lucide-react-native";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/shared/ui";
+import { getGuidanceStatusPresentation } from "@/shared/lib/guidanceStatus";
 import { Book } from "../types/book.types";
 import { BookCoverThumb } from "./BookCoverThumb";
 
@@ -16,6 +17,14 @@ export function BookListRow({
   onViewDetail,
   onRequestGuidance,
 }: BookListRowProps): React.ReactElement {
+  const status = getGuidanceStatusPresentation(book.guidanceStatus, {
+    floorName: book.floorName,
+    available: book.available,
+  });
+  const hasAvailableCopies =
+    book.guidanceStatus !== "OUT_OF_STOCK" &&
+    (book.availableCopies != null ? book.availableCopies > 0 : book.available);
+
   return (
     <Pressable
       onPress={() => onViewDetail(book.id)}
@@ -53,21 +62,24 @@ export function BookListRow({
           {book.author}
         </AppText>
         <View style={styles.compactStatusRow}>
-          {book.available ? (
-            <AppText variant="caption" style={styles.compactAvailableText}>
-              Có sẵn ({book.availableCopies ?? 1} cuốn)
-            </AppText>
-          ) : (
-            <AppText variant="caption" style={styles.compactBorrowedText}>
-              Không khả dụng
-            </AppText>
-          )}
+          <AppText
+            variant="caption"
+            style={
+              hasAvailableCopies
+                ? styles.compactAvailableText
+                : styles.compactBorrowedText
+            }
+          >
+            {hasAvailableCopies
+              ? `Có sẵn (${book.availableCopies ?? 1} cuốn)`
+              : "Hết sách"}
+          </AppText>
         </View>
       </View>
 
       {/* Right: Quick Action Button */}
       <View style={styles.compactActionGroup}>
-        {book.available ? (
+        {status.canGuide ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Dẫn đường tìm sách ${book.title}`}
@@ -100,7 +112,7 @@ export function BookListRow({
           >
             <Info size={12} color="#64748B" />
             <AppText variant="caption" style={styles.compactBtnDetailText}>
-              Chi tiết
+              Xem chi tiết
             </AppText>
           </Pressable>
         )}
@@ -151,6 +163,11 @@ const styles = StyleSheet.create({
   },
   compactAvailableText: {
     color: "#16A34A",
+    fontWeight: "600",
+    fontSize: 11,
+  },
+  compactWarningText: {
+    color: "#D97706",
     fontWeight: "600",
     fontSize: 11,
   },

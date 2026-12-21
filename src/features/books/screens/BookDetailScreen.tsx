@@ -47,7 +47,7 @@ export function BookDetailScreen({
   const recordInteraction = useMobileStore((state) => state.recordInteraction);
   const { data: book, isLoading, isError, error, refetch } =
     useBookDetail(bookId);
-  const { runtime } = useRobotRuntimeTelemetry();
+  const { runtime, context } = useRobotRuntimeTelemetry();
   const [coverFailed, setCoverFailed] = useState(false);
 
   if (isLoading) {
@@ -94,10 +94,16 @@ export function BookDetailScreen({
   const wrongActiveMap = Boolean(
     runtimeActiveMapId && endpoint?.mapId && endpoint.mapId !== runtimeActiveMapId,
   );
+  const isDifferentFloor = Boolean(
+    context?.floorId &&
+      selectedCopy?.location?.floorId &&
+      selectedCopy.location.floorId !== context.floorId,
+  );
   const canStartGuidance = Boolean(
     selectedCopy?.status === "Available" && endpoint?.endpointId && !wrongActiveMap,
   );
   const locationLabel = [
+    selectedCopy?.floor != null ? `Tầng ${selectedCopy.floor}` : null,
     selectedCopy?.aisle,
     selectedCopy?.shelf,
     selectedCopy?.shelfSlot,
@@ -108,6 +114,8 @@ export function BookDetailScreen({
   // Desktop / kiosk landscape uses two-column layout (42% / 58%)
   const isTwoColumn = Boolean(isTablet || (!isCompactWidth && width > height));
   const facilityId = endpoint?.endpointId ?? "";
+
+  const isBookAvailable = selectedCopy?.status === "Available" || book.available;
 
   return (
     <View style={styles.screen}>
@@ -177,23 +185,23 @@ export function BookDetailScreen({
                 <View
                   style={[
                     styles.availabilityPill,
-                    !canStartGuidance && styles.unavailablePill,
+                    !isBookAvailable && styles.unavailablePill,
                   ]}
                 >
                   <View
                     style={[
                       styles.statusDot,
-                      !canStartGuidance && styles.statusDotMuted,
+                      !isBookAvailable && styles.statusDotMuted,
                     ]}
                   />
                   <AppText
                     variant="caption"
                     color={
-                      canStartGuidance ? colors.success : colors.textSecondary
+                      isBookAvailable ? colors.success : colors.textSecondary
                     }
                     style={styles.availabilityText}
                   >
-                    {canStartGuidance ? "Có sẵn" : "Chưa thể dẫn đường"}
+                    {isBookAvailable ? "Có sẵn" : "Hết sách"}
                   </AppText>
                 </View>
 
@@ -251,6 +259,12 @@ export function BookDetailScreen({
                 label="Nhà xuất bản"
                 value={book.publisher || "Chưa cập nhật"}
                 icon={<Building2 size={14} color={colors.textSecondary} />}
+                fullWidth
+              />
+              <MetaItem
+                label="Vị trí"
+                value={locationLabel || "Chưa gán vị trí"}
+                icon={<MapPin size={14} color={colors.primary} />}
                 fullWidth
               />
             </View>
@@ -338,9 +352,13 @@ export function BookDetailScreen({
             >
               {canStartGuidance
                 ? locationLabel || endpoint?.name || "Vị trí bản sao"
-                : wrongActiveMap
-                  ? "Sách nằm ở bản đồ khác với bản đồ robot đang chạy"
-                  : "Chưa có vị trí dẫn đường cho sách này"}
+                : !isBookAvailable
+                  ? "Hiện sách đã được mượn hết"
+                  : isDifferentFloor
+                    ? "Sách nằm ở tầng khác với robot"
+                    : wrongActiveMap
+                      ? "Sách nằm ở bản đồ khác với robot"
+                      : "Robot chưa hỗ trợ dẫn tới kệ này — vui lòng tự đến theo vị trí trên"}
             </AppText>
           </View>
         </View>

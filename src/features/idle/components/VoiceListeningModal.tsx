@@ -20,7 +20,8 @@ import {
 import { appQueryClient } from "@/core/providers/QueryProvider";
 import { queryKeys, useMobileStore } from "@/core/state";
 import { mobileIdleConfig } from "@/core/config";
-import { mobileApi } from "@/services/api/mobileApi";
+import { mobileApi, type GuidanceEligibilityStatus } from "@/services/api/mobileApi";
+import { getGuidanceStatusPresentation } from "@/shared/lib/guidanceStatus";
 import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import { AppButton, AppText } from "@/shared/ui";
@@ -168,19 +169,12 @@ function ToolResultCards({
                   color={book.canGuide ? colors.primary : colors.textSecondary}
                   numberOfLines={1}
                 >
-                  {book.guidanceStatus === "READY"
-                    ? "Sẵn sàng dẫn đường"
-                    : book.guidanceStatus === "DIFFERENT_FLOOR"
-                      ? "Ở tầng khác"
-                      : book.guidanceStatus === "SHELF_NOT_MAPPED"
-                        ? "Kệ chưa gắn bản đồ"
-                        : book.guidanceStatus === "OUT_OF_STOCK"
-                          ? "Hết sách khả dụng"
-                          : book.guidanceStatus === "ROBOT_NOT_READY"
-                            ? "Robot chưa sẵn sàng"
-                            : book.canGuide
-                              ? "Có thể dẫn đường"
-                              : "Chưa thể dẫn đường"}
+                  {
+                    getGuidanceStatusPresentation(
+                      book.guidanceStatus as GuidanceEligibilityStatus,
+                      { floorName: book.floorName, available: book.canGuide },
+                    ).badgeLabel
+                  }
                 </AppText>
               </View>
             </Pressable>
@@ -228,15 +222,12 @@ function ToolResultCards({
                   color={location.canGuide ? colors.primary : colors.textSecondary}
                   numberOfLines={1}
                 >
-                  {location.guidanceStatus === "READY"
-                    ? "Sẵn sàng dẫn đường"
-                    : location.guidanceStatus === "DIFFERENT_FLOOR"
-                      ? "Ở tầng khác"
-                      : location.guidanceStatus === "ROBOT_NOT_READY"
-                        ? "Robot chưa sẵn sàng"
-                        : location.canGuide
-                          ? "Có thể dẫn đường"
-                          : "Chưa thể dẫn đường"}
+                  {
+                    getGuidanceStatusPresentation(
+                      location.guidanceStatus as GuidanceEligibilityStatus,
+                      { floorName: location.floorName, available: location.canGuide },
+                    ).badgeLabel
+                  }
                 </AppText>
               </View>
             </Pressable>

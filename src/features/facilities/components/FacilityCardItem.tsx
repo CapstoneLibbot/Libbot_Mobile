@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ChevronRight, Compass, MapPin } from "lucide-react-native";
 import { AppText } from "@/shared/ui";
+import { getGuidanceStatusPresentation } from "@/shared/lib/guidanceStatus";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import type { FacilitySearchItem } from "../types/facility.types";
 import { getFacilityMeta } from "../utils/facilityMeta";
@@ -28,6 +29,27 @@ export function FacilityCardItem({
 }: FacilityCardItemProps): React.ReactElement {
   const meta = getFacilityMeta(item.type);
   const FacilityIcon = FACILITY_ICONS[meta.iconType];
+  const status = getGuidanceStatusPresentation(item.guidanceStatus, {
+    floorName: item.floorName ?? item.mapName,
+    available: item.canGuide ?? true,
+  });
+  const canGuide = item.guidanceStatus ? status.canGuide : item.canGuide !== false;
+  const badgeColors =
+    status.tone === "success"
+      ? { bg: "#ECFDF5", border: "#A7F3D0", dot: "#10B981", text: "#047857" }
+      : status.tone === "warning"
+        ? { bg: "#FEF3C7", border: "#FDE68A", dot: "#D97706", text: "#B45309" }
+        : { bg: "#F1F5F9", border: "#CBD5E1", dot: "#64748B", text: "#475569" };
+  const badgeText =
+    item.guidanceStatus === "CAN_GUIDE"
+      ? "Trên tầng này · Sẵn sàng"
+      : item.guidanceStatus === "DIFFERENT_MAP"
+        ? "Trên tầng này · Khác bản đồ"
+        : item.guidanceStatus === "DIFFERENT_FLOOR"
+          ? "Ở tầng khác"
+          : item.guidanceStatus === "ROBOT_UNAVAILABLE"
+            ? "Robot chưa sẵn sàng"
+            : meta.label;
 
   return (
     <Pressable
@@ -58,17 +80,17 @@ export function FacilityCardItem({
           <View
             style={[
               styles.badge,
-              { backgroundColor: meta.badgeBg, borderColor: meta.badgeBorder },
+              { backgroundColor: badgeColors.bg, borderColor: badgeColors.border },
             ]}
           >
             <View
-              style={[styles.badgeDot, { backgroundColor: meta.dotColor }]}
+              style={[styles.badgeDot, { backgroundColor: badgeColors.dot }]}
             />
             <AppText
               variant="caption"
-              style={[styles.badgeText, { color: meta.badgeText }]}
+              style={[styles.badgeText, { color: badgeColors.text }]}
             >
-              {meta.label}
+              {badgeText}
             </AppText>
           </View>
         </View>
@@ -102,7 +124,7 @@ export function FacilityCardItem({
               strokeWidth={2.5}
             />
           </View>
-        ) : onQuickGuide ? (
+        ) : onQuickGuide && canGuide ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Dẫn đường ngay đến ${item.name}`}
@@ -126,17 +148,17 @@ export function FacilityCardItem({
             />
           </Pressable>
         ) : (
-          <View style={styles.actionPill}>
+          <View style={[styles.actionPill, !canGuide && styles.actionPillMuted]}>
             <AppText
               variant="caption"
-              color={colors.primary}
+              color={canGuide ? colors.primary : colors.textSecondary}
               style={styles.actionText}
             >
-              Dẫn đường
+              Xem vị trí
             </AppText>
             <ChevronRight
               size={15}
-              color={colors.primary}
+              color={canGuide ? colors.primary : colors.textSecondary}
               strokeWidth={2.5}
             />
           </View>
@@ -238,6 +260,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
+  },
+  actionPillMuted: {
+    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.borderLight,
   },
   actionText: {
     fontWeight: "700",

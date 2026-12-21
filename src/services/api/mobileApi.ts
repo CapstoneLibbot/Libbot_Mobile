@@ -11,6 +11,7 @@ interface WrappedResponse<T> {
 export type GuidanceEligibilityStatus =
   | "CAN_GUIDE"
   | "DIFFERENT_FLOOR"
+  | "DIFFERENT_MAP"
   | "SHELF_NOT_MAPPED"
   | "OUT_OF_STOCK"
   | "ROBOT_UNAVAILABLE";

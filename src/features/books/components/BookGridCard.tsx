@@ -2,6 +2,7 @@ import { Compass, Eye } from "lucide-react-native";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/shared/ui";
+import { getGuidanceStatusPresentation } from "@/shared/lib/guidanceStatus";
 import { Book } from "../types/book.types";
 import { BookCoverThumb } from "./BookCoverThumb";
 
@@ -16,6 +17,14 @@ export function BookGridCard({
   onViewDetail,
   onRequestGuidance,
 }: BookGridCardProps): React.ReactElement {
+  const status = getGuidanceStatusPresentation(book.guidanceStatus, {
+    floorName: book.floorName,
+    available: book.available,
+  });
+  const hasAvailableCopies =
+    book.guidanceStatus !== "OUT_OF_STOCK" &&
+    (book.availableCopies != null ? book.availableCopies > 0 : book.available);
+
   return (
     <View style={styles.gridCard}>
       {/* 1. Main Content: Book Cover + Details & Status Badge */}
@@ -47,21 +56,31 @@ export function BookGridCard({
               {book.title}
             </AppText>
 
-            {book.available ? (
-              <View style={styles.badgeAvailable}>
-                <View style={styles.dotAvailable} />
-                <AppText variant="caption" style={styles.textAvailable}>
-                  Có sẵn
-                </AppText>
-              </View>
-            ) : (
-              <View style={styles.badgeBorrowed}>
-                <View style={styles.dotBorrowed} />
-                <AppText variant="caption" style={styles.textBorrowed}>
-                  Không khả dụng
-                </AppText>
-              </View>
-            )}
+            <View
+              style={
+                hasAvailableCopies
+                  ? styles.badgeAvailable
+                  : styles.badgeBorrowed
+              }
+            >
+              <View
+                style={
+                  hasAvailableCopies
+                    ? styles.dotAvailable
+                    : styles.dotBorrowed
+                }
+              />
+              <AppText
+                variant="caption"
+                style={
+                  hasAvailableCopies
+                    ? styles.textAvailable
+                    : styles.textBorrowed
+                }
+              >
+                {hasAvailableCopies ? "Có sẵn" : "Hết sách"}
+              </AppText>
+            </View>
           </View>
 
           {/* Middle Line: Author */}
@@ -97,7 +116,7 @@ export function BookGridCard({
 
       {/* 2. Card Footer: Action Buttons */}
       <View style={styles.cardFooterRow}>
-        {book.available ? (
+        {status.canGuide ? (
           <>
             {/* Primary: Dẫn đường */}
             <Pressable
@@ -143,7 +162,7 @@ export function BookGridCard({
           >
             <Eye size={14} color="#64748B" />
             <AppText variant="caption" style={styles.btnDetailFullText}>
-              Xem chi tiết sách
+              Xem chi tiết
             </AppText>
           </Pressable>
         )}
@@ -229,6 +248,26 @@ const styles = StyleSheet.create({
   },
   textBorrowed: {
     color: "#64748B",
+    fontWeight: "600",
+    fontSize: 11,
+  },
+  badgeWarning: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 20,
+    gap: 4,
+  },
+  dotWarning: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#D97706",
+  },
+  textWarning: {
+    color: "#B45309",
     fontWeight: "600",
     fontSize: 11,
   },

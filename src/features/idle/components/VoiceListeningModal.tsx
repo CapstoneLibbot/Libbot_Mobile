@@ -115,6 +115,259 @@ function WaveformBars({
   );
 }
 
+function VoiceResultStage({
+  result,
+  assistantText,
+  onSelectBook,
+  onSelectLocation,
+  onGuideBook,
+  onGuideLocation,
+}: {
+  result: VoiceToolResult;
+  assistantText?: string;
+  onSelectBook: (bookId: string) => void;
+  onSelectLocation: (endpointId: string) => void;
+  onGuideBook?: (bookId: string, title?: string) => void;
+  onGuideLocation?: (endpointId: string, name?: string) => void;
+}): React.ReactElement | null {
+  const items = result.kind === "books" ? result.books : result.locations;
+  const defaultIdx = Math.max(
+    0,
+    items.findIndex((item) => item.canGuide),
+  );
+  const [selectedIndex, setSelectedIndex] = useState(defaultIdx);
+
+  useEffect(() => {
+    setSelectedIndex(
+      Math.max(
+        0,
+        items.findIndex((item) => item.canGuide),
+      ),
+    );
+  }, [result]);
+
+  if (items.length === 0) return null;
+  const safeIndex = selectedIndex < items.length ? selectedIndex : 0;
+
+  if (result.kind === "books") {
+    const selected = result.books[safeIndex] ?? result.books[0];
+    const hasMap =
+      Boolean(selected.mapId) &&
+      typeof selected.targetX === "number" &&
+      typeof selected.targetY === "number";
+    const shelfLocation = [
+      selected.floorName,
+      selected.shelfName
+        ? /^kệ\b/i.test(selected.shelfName.trim())
+          ? selected.shelfName
+          : `Kệ ${selected.shelfName}`
+        : null,
+      selected.levelNumber != null ? `Ngăn ${selected.levelNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(" • ");
+
+    return (
+      <View style={styles.stageContainer}>
+        {hasMap && selected.mapId && typeof selected.targetX === "number" && typeof selected.targetY === "number" ? (
+          <View style={styles.heroMapBox}>
+            <VoiceResultMiniMap
+              mapId={selected.mapId}
+              endpointId={selected.endpointId}
+              targetX={selected.targetX}
+              targetY={selected.targetY}
+              targetTheta={selected.targetTheta}
+              label={selected.shelfName ?? selected.title}
+            />
+          </View>
+        ) : null}
+
+        {assistantText ? (
+          <AppText variant="caption" color={colors.textSecondary} numberOfLines={2} style={styles.stageSummaryText}>
+            {assistantText}
+          </AppText>
+        ) : null}
+
+        <ScrollView
+          style={styles.stageListScroll}
+          contentContainerStyle={styles.stageListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {result.books.map((book, idx) => {
+            const active = idx === safeIndex;
+            const loc = [
+              book.floorName,
+              book.shelfName
+                ? /^kệ\b/i.test(book.shelfName.trim())
+                  ? book.shelfName
+                  : `Kệ ${book.shelfName}`
+                : null,
+              book.levelNumber != null ? `Ngăn ${book.levelNumber}` : null,
+            ]
+              .filter(Boolean)
+              .join(" • ");
+            return (
+              <Pressable
+                key={book.bookId}
+                onPress={() => setSelectedIndex(idx)}
+                style={[styles.stageCard, active && styles.stageCardActive]}
+                accessibilityRole="button"
+              >
+                <View style={styles.resultIcon}>
+                  <BookOpen color={colors.primary} size={18} />
+                </View>
+                <View style={styles.resultCopy}>
+                  <AppText variant="body" style={styles.resultTitle} numberOfLines={1}>
+                    {book.title}
+                  </AppText>
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {loc || book.author || "Không rõ vị trí"}
+                  </AppText>
+                </View>
+                <AppText
+                  variant="caption"
+                  color={book.canGuide ? colors.primary : colors.textSecondary}
+                  style={styles.stageBadge}
+                >
+                  {
+                    getGuidanceStatusPresentation(
+                      book.guidanceStatus as GuidanceEligibilityStatus,
+                      { floorName: book.floorName, available: book.canGuide },
+                    ).badgeLabel
+                  }
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.stageActionBar}>
+          <View style={styles.stageActionButtons}>
+            {selected.canGuide && onGuideBook ? (
+              <AppButton
+                title="Dẫn tôi đến đây"
+                size="md"
+                onPress={() => onGuideBook(selected.bookId, selected.title)}
+                style={styles.stagePrimaryBtn}
+              />
+            ) : null}
+            <AppButton
+              title="Chi tiết"
+              variant={selected.canGuide && onGuideBook ? "outline" : "primary"}
+              size="md"
+              onPress={() => onSelectBook(selected.bookId)}
+              style={selected.canGuide && onGuideBook ? styles.stageSecondaryBtn : styles.stagePrimaryBtn}
+            />
+          </View>
+          {selected.canGuide ? (
+            <AppText variant="caption" color={colors.subtext} style={styles.stageVoiceHint}>
+              {shelfLocation ? `${shelfLocation} · ` : ""}Hoặc nói &quot;Có, dẫn tôi đi&quot;
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  const selected = result.locations[safeIndex] ?? result.locations[0];
+  const hasMap =
+    Boolean(selected.mapId) &&
+    typeof selected.targetX === "number" &&
+    typeof selected.targetY === "number";
+
+  return (
+    <View style={styles.stageContainer}>
+      {hasMap && selected.mapId && typeof selected.targetX === "number" && typeof selected.targetY === "number" ? (
+        <View style={styles.heroMapBox}>
+          <VoiceResultMiniMap
+            mapId={selected.mapId}
+            endpointId={selected.endpointId}
+            targetX={selected.targetX}
+            targetY={selected.targetY}
+            targetTheta={selected.targetTheta}
+            label={selected.name}
+          />
+        </View>
+      ) : null}
+
+      {assistantText ? (
+        <AppText variant="caption" color={colors.textSecondary} numberOfLines={2} style={styles.stageSummaryText}>
+          {assistantText}
+        </AppText>
+      ) : null}
+
+      <ScrollView
+        style={styles.stageListScroll}
+        contentContainerStyle={styles.stageListContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {result.locations.map((locItem, idx) => {
+          const active = idx === safeIndex;
+          return (
+            <Pressable
+              key={locItem.endpointId}
+              onPress={() => setSelectedIndex(idx)}
+              style={[styles.stageCard, active && styles.stageCardActive]}
+              accessibilityRole="button"
+            >
+              <View style={styles.resultIcon}>
+                <MapPin color={colors.primary} size={18} />
+              </View>
+              <View style={styles.resultCopy}>
+                <AppText variant="body" style={styles.resultTitle} numberOfLines={1}>
+                  {locItem.name}
+                </AppText>
+                {locItem.floorName ? (
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {locItem.floorName}
+                  </AppText>
+                ) : null}
+              </View>
+              <AppText
+                variant="caption"
+                color={locItem.canGuide ? colors.primary : colors.textSecondary}
+                style={styles.stageBadge}
+              >
+                {
+                  getGuidanceStatusPresentation(
+                    locItem.guidanceStatus as GuidanceEligibilityStatus,
+                    { floorName: locItem.floorName, available: locItem.canGuide },
+                  ).badgeLabel
+                }
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.stageActionBar}>
+        <View style={styles.stageActionButtons}>
+          {selected.canGuide && onGuideLocation ? (
+            <AppButton
+              title="Dẫn tôi đến đây"
+              size="md"
+              onPress={() => onGuideLocation(selected.endpointId, selected.name)}
+              style={styles.stagePrimaryBtn}
+            />
+          ) : null}
+          <AppButton
+            title="Chi tiết"
+            variant={selected.canGuide && onGuideLocation ? "outline" : "primary"}
+            size="md"
+            onPress={() => onSelectLocation(selected.endpointId)}
+            style={selected.canGuide && onGuideLocation ? styles.stageSecondaryBtn : styles.stagePrimaryBtn}
+          />
+        </View>
+        {selected.canGuide ? (
+          <AppText variant="caption" color={colors.subtext} style={styles.stageVoiceHint}>
+            Hoặc nói &quot;Có, dẫn tôi đi&quot; để bắt đầu dẫn đường
+          </AppText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function VoiceResultMiniMap({
   mapId,
   endpointId,
@@ -675,6 +928,21 @@ function VoiceListeningModalInner({
         },
       ];
 
+  const [showHistoryLog, setShowHistoryLog] = useState(false);
+  const latestToolEntry = [...conversation].reverse().find((entry) => Boolean(entry.toolResult));
+  const latestToolResult = latestToolEntry?.toolResult ?? null;
+  const hasStageResult = Boolean(
+    latestToolResult &&
+      ((latestToolResult.kind === "books" && latestToolResult.books.length > 0) ||
+        (latestToolResult.kind === "locations" && latestToolResult.locations.length > 0)),
+  );
+
+  useEffect(() => {
+    if (latestToolResult) {
+      setShowHistoryLog(false);
+    }
+  }, [latestToolEntry?.id]);
+
   // =========================================================================
   // Compact Viewport (< 600dp, e.g. Phone portrait)
   // Fluid modal with 100% full-width horizontal sliding transition
@@ -892,42 +1160,66 @@ function VoiceListeningModalInner({
                     variant="subtitle"
                     style={styles.conversationHeading}
                   >
-                    NHẬT KÝ TRÒ CHUYỆN
+                    {hasStageResult && !showHistoryLog ? "VỊ TRÍ & BẢN ĐỒ" : "NHẬT KÝ TRÒ CHUYỆN"}
                   </AppText>
                 </View>
 
-                <Pressable
-                  onPress={handleClose}
-                  style={styles.headerIconButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Đóng cuộc trò chuyện"
-                  hitSlop={6}
-                >
-                  <X color={colors.textSecondary} size={20} />
-                </Pressable>
+                <View style={styles.headerActionsGroup}>
+                  {hasStageResult ? (
+                    <Pressable
+                      onPress={() => setShowHistoryLog((v) => !v)}
+                      style={styles.stageTogglePill}
+                      accessibilityRole="button"
+                    >
+                      <AppText variant="caption" color={colors.primary} style={styles.stageToggleText}>
+                        {showHistoryLog ? "Xem bản đồ" : "Lịch sử"}
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    onPress={handleClose}
+                    style={styles.headerIconButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Đóng cuộc trò chuyện"
+                    hitSlop={6}
+                  >
+                    <X color={colors.textSecondary} size={20} />
+                  </Pressable>
+                </View>
               </View>
 
-              <ScrollView
-                ref={conversationRef}
-                style={styles.conversationScroll}
-                contentContainerStyle={styles.conversationContent}
-                showsVerticalScrollIndicator={false}
-                onContentSizeChange={() =>
-                  conversationRef.current?.scrollToEnd({ animated: true })
-                }
-                onTouchStart={recordInteraction}
-              >
-                {displayConversation.map((entry) => (
-                  <ConversationMessageEntry
-                    key={entry.id}
-                    entry={entry}
-                    onSelectBook={handleSelectBook}
-                    onSelectLocation={handleSelectLocation}
-                    onGuideBook={onGuideBook}
-                    onGuideLocation={onGuideLocation}
-                  />
-                ))}
-              </ScrollView>
+              {hasStageResult && !showHistoryLog && latestToolResult ? (
+                <VoiceResultStage
+                  result={latestToolResult}
+                  assistantText={latestToolEntry?.text}
+                  onSelectBook={handleSelectBook}
+                  onSelectLocation={handleSelectLocation}
+                  onGuideBook={onGuideBook}
+                  onGuideLocation={onGuideLocation}
+                />
+              ) : (
+                <ScrollView
+                  ref={conversationRef}
+                  style={styles.conversationScroll}
+                  contentContainerStyle={styles.conversationContent}
+                  showsVerticalScrollIndicator={false}
+                  onContentSizeChange={() =>
+                    conversationRef.current?.scrollToEnd({ animated: true })
+                  }
+                  onTouchStart={recordInteraction}
+                >
+                  {displayConversation.map((entry) => (
+                    <ConversationMessageEntry
+                      key={entry.id}
+                      entry={entry}
+                      onSelectBook={handleSelectBook}
+                      onSelectLocation={handleSelectLocation}
+                      onGuideBook={onGuideBook}
+                      onGuideLocation={onGuideLocation}
+                    />
+                  ))}
+                </ScrollView>
+              )}
             </View>
           </Animated.View>
         </View>
@@ -1188,11 +1480,22 @@ function VoiceListeningModalInner({
             <View style={styles.headerTitleGroup}>
               <MessageCircle color={colors.primary} size={20} />
               <AppText variant="subtitle" style={styles.conversationHeading}>
-                NHẬT KÝ TRÒ CHUYỆN
+                {hasStageResult && !showHistoryLog ? "VỊ TRÍ & BẢN ĐỒ" : "NHẬT KÝ TRÒ CHUYỆN"}
               </AppText>
             </View>
 
             <View style={styles.headerActionsGroup}>
+              {hasStageResult ? (
+                <Pressable
+                  onPress={() => setShowHistoryLog((v) => !v)}
+                  style={styles.stageTogglePill}
+                  accessibilityRole="button"
+                >
+                  <AppText variant="caption" color={colors.primary} style={styles.stageToggleText}>
+                    {showHistoryLog ? "Xem bản đồ" : "Lịch sử"}
+                  </AppText>
+                </Pressable>
+              ) : null}
               {/* Close button X */}
               <Pressable
                 onPress={handleClose}
@@ -1221,28 +1524,38 @@ function VoiceListeningModalInner({
             />
           </Pressable>
 
-          {/* Conversation list */}
-          <ScrollView
-            ref={conversationRef}
-            style={styles.conversationScroll}
-            contentContainerStyle={styles.conversationContent}
-            showsVerticalScrollIndicator={false}
-            onContentSizeChange={() =>
-              conversationRef.current?.scrollToEnd({ animated: true })
-            }
-            onTouchStart={recordInteraction}
-          >
-            {displayConversation.map((entry) => (
-              <ConversationMessageEntry
-                key={entry.id}
-                entry={entry}
-                onSelectBook={handleSelectBook}
-                onSelectLocation={handleSelectLocation}
-                onGuideBook={onGuideBook}
-                onGuideLocation={onGuideLocation}
-              />
-            ))}
-          </ScrollView>
+          {hasStageResult && !showHistoryLog && latestToolResult ? (
+            <VoiceResultStage
+              result={latestToolResult}
+              assistantText={latestToolEntry?.text}
+              onSelectBook={handleSelectBook}
+              onSelectLocation={handleSelectLocation}
+              onGuideBook={onGuideBook}
+              onGuideLocation={onGuideLocation}
+            />
+          ) : (
+            <ScrollView
+              ref={conversationRef}
+              style={styles.conversationScroll}
+              contentContainerStyle={styles.conversationContent}
+              showsVerticalScrollIndicator={false}
+              onContentSizeChange={() =>
+                conversationRef.current?.scrollToEnd({ animated: true })
+              }
+              onTouchStart={recordInteraction}
+            >
+              {displayConversation.map((entry) => (
+                <ConversationMessageEntry
+                  key={entry.id}
+                  entry={entry}
+                  onSelectBook={handleSelectBook}
+                  onSelectLocation={handleSelectLocation}
+                  onGuideBook={onGuideBook}
+                  onGuideLocation={onGuideLocation}
+                />
+              ))}
+            </ScrollView>
+          )}
         </Animated.View>
       </Animated.View>
     </View>
@@ -1599,13 +1912,85 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   miniMapBox: {
-    height: 180,
+    flex: 1,
+    minHeight: 180,
     width: "100%",
     borderRadius: radius.md,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: colors.borderLight,
     backgroundColor: colors.surface,
+  },
+  stageContainer: {
+    flex: 1,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  heroMapBox: {
+    flex: 1,
+    minHeight: 180,
+    maxHeight: 250,
+    width: "100%",
+  },
+  stageSummaryText: {
+    paddingHorizontal: spacing.xs,
+  },
+  stageListScroll: {
+    maxHeight: 150,
+  },
+  stageListContent: {
+    gap: spacing.xs,
+  },
+  stageCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    minHeight: 48,
+  },
+  stageCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: "#F0F6FF",
+  },
+  stageBadge: {
+    fontWeight: "600",
+    marginLeft: spacing.xs,
+  },
+  stageActionBar: {
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+    gap: 4,
+  },
+  stageActionButtons: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  stagePrimaryBtn: {
+    flex: 1,
+  },
+  stageSecondaryBtn: {
+    minWidth: 96,
+  },
+  stageVoiceHint: {
+    textAlign: "center",
+  },
+  stageTogglePill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: "#F0F6FF",
+  },
+  stageToggleText: {
+    fontWeight: "600",
   },
   resultActions: {
     flexDirection: "row",

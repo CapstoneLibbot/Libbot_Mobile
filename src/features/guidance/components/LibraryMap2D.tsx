@@ -210,9 +210,18 @@ const StaticMapLayer = React.memo(function StaticMapLayer({
 
       {targetPixel && hasDestination && (
         <G>
-          <Circle cx={targetPixel.x} cy={targetPixel.y} r={3.7} fill="#f97316" fillOpacity={0.16} />
-          <Circle cx={targetPixel.x} cy={targetPixel.y} r={1.65} fill="#fff7ed" stroke="#ea580c" strokeWidth={0.65} />
-          <Circle cx={targetPixel.x} cy={targetPixel.y} r={0.55} fill="#ea580c" />
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={5.6} fill="#f97316" fillOpacity={0.22} />
+          <Circle
+            cx={targetPixel.x}
+            cy={targetPixel.y}
+            r={3.8}
+            fill="#fb923c"
+            fillOpacity={0.26}
+            stroke="#fb923c"
+            strokeWidth={0.45}
+          />
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={1.8} fill="#fff7ed" stroke="#ea580c" strokeWidth={0.7} />
+          <Circle cx={targetPixel.x} cy={targetPixel.y} r={0.65} fill="#ea580c" />
         </G>
       )}
     </>

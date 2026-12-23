@@ -391,7 +391,15 @@ function VoiceResultMiniMap({
     { runtimeActiveMapId: activeMapId },
   );
 
-  if (!mapMetadata) return null;
+  if (!mapMetadata) {
+    return (
+      <View style={[styles.miniMapBox, { alignItems: "center", justifyContent: "center" }]}>
+        <AppText variant="caption" color={colors.textSecondary}>
+          Đang tải bản đồ vị trí...
+        </AppText>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.miniMapBox}>

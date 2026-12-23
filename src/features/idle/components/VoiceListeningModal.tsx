@@ -400,7 +400,7 @@ function VoiceResultMiniMap({
         robotConnected={Boolean(runtime?.connected && !runtime.stale)}
         destination={{ x: targetX, y: targetY, yaw: targetTheta ?? 0 }}
         destinationLabel={label}
-        mapEndpoints={mapEndpoints}
+        mapEndpoints={[]}
         mapZones={mapZones}
         selectedEndpointId={endpointId ?? undefined}
         mapMetadata={mapMetadata}

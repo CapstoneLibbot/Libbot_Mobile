@@ -413,6 +413,8 @@ function VoiceResultMiniMap({
         selectedEndpointId={endpointId ?? undefined}
         mapMetadata={mapMetadata}
         fillContainer
+        cropToContent
+        zoom={1.15}
         showMapTag={false}
         showScaleBar={false}
       />
@@ -1247,12 +1249,15 @@ function VoiceListeningModalInner({
   // =========================================================================
   const isMapStageExpanded = hasStageResult && !showHistoryLog;
   const targetExpandedWidth = isMapStageExpanded
-    ? Math.max(layout.expandedWidth, Math.min(width - Math.max(insets.left + insets.right, 32), 1120))
+    ? Math.max(layout.expandedWidth, width - Math.max(insets.left + insets.right, 24))
     : layout.expandedWidth;
-  const targetLeftWidth = isMapStageExpanded
-    ? Math.max(240, Math.min(280, Math.round(targetExpandedWidth * 0.28)))
-    : layout.panelWidth;
-  const targetRightWidth = Math.max(layout.panelWidth, targetExpandedWidth - targetLeftWidth - layout.panelGap);
+  const targetModalHeight = isMapStageExpanded
+    ? Math.max(layout.cardMaxHeight, height - Math.max(insets.top + insets.bottom, 24))
+    : layout.cardMaxHeight;
+  const targetLeftWidth = isMapStageExpanded ? 0 : layout.panelWidth;
+  const targetRightWidth = isMapStageExpanded
+    ? targetExpandedWidth
+    : Math.max(layout.panelWidth, targetExpandedWidth - targetLeftWidth - layout.panelGap);
 
   const containerWidth = expandProgress.interpolate({
     inputRange: [0, 1],
@@ -1311,17 +1316,20 @@ function VoiceListeningModalInner({
           styles.twoPanelContainer,
           {
             width: containerWidth,
-            height: layout.cardMaxHeight,
+            height: targetModalHeight,
           },
         ]}
       >
-        {/* Left Panel: Live Voice Panel */}
+        {/* Left Panel: Live Voice Panel (hidden when Map Stage is active) */}
         <Animated.View
+          pointerEvents={isMapStageExpanded ? "none" : "auto"}
           style={[
             styles.panelCard,
             {
               width: leftPanelWidth,
-              height: layout.cardMaxHeight,
+              height: targetModalHeight,
+              opacity: isMapStageExpanded ? 0 : 1,
+              overflow: "hidden",
             },
           ]}
         >
@@ -1483,15 +1491,15 @@ function VoiceListeningModalInner({
           </Animated.View>
         </Animated.View>
 
-        {/* Right Panel: Conversation Log Panel (anh2) */}
+        {/* Right Panel: Conversation Log / Full Map Stage */}
         <Animated.View
           style={[
             styles.panelCard,
             styles.rightPanelCard,
             {
               width: rightPanelWidth,
-              height: layout.cardMaxHeight,
-              marginLeft: layout.panelGap,
+              height: targetModalHeight,
+              marginLeft: isMapStageExpanded ? 0 : layout.panelGap,
               opacity: rightPanelOpacity,
               transform: [{ translateX: rightPanelTranslateX }],
             },
@@ -1505,6 +1513,35 @@ function VoiceListeningModalInner({
               <AppText variant="subtitle" style={styles.conversationHeading}>
                 {hasStageResult && !showHistoryLog ? "VỊ TRÍ & BẢN ĐỒ" : "NHẬT KÝ TRÒ CHUYỆN"}
               </AppText>
+              {isMapStageExpanded ? (
+                <Pressable
+                  onPress={handleToggleMute}
+                  style={[
+                    styles.stageTogglePill,
+                    {
+                      borderColor: isMuted ? colors.danger : colors.primary,
+                      backgroundColor: isMuted ? "#FEF2F2" : "#F0F6FF",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                >
+                  {isMuted ? (
+                    <MicOff color={colors.danger} size={13} />
+                  ) : (
+                    <Mic color={colors.primary} size={13} />
+                  )}
+                  <AppText
+                    variant="caption"
+                    color={isMuted ? colors.danger : colors.primary}
+                    style={styles.stageToggleText}
+                  >
+                    {isMuted ? "Mic tắt" : statusCopy.title}
+                  </AppText>
+                </Pressable>
+              ) : null}
             </View>
 
             <View style={styles.headerActionsGroup}>
@@ -1533,19 +1570,21 @@ function VoiceListeningModalInner({
           </View>
 
           {/* Divider collapse tab at the left edge of right panel */}
-          <Pressable
-            onPress={handleCollapse}
-            style={styles.dividerCollapseTab}
-            accessibilityRole="button"
-            accessibilityLabel="Thu gọn nhật ký trò chuyện"
-            hitSlop={{ top: 12, bottom: 12, left: 18, right: 14 }}
-          >
-            <ChevronLeft
-              color={colors.textSecondary}
-              size={16}
-              strokeWidth={2.2}
-            />
-          </Pressable>
+          {!isMapStageExpanded ? (
+            <Pressable
+              onPress={handleCollapse}
+              style={styles.dividerCollapseTab}
+              accessibilityRole="button"
+              accessibilityLabel="Thu gọn nhật ký trò chuyện"
+              hitSlop={{ top: 12, bottom: 12, left: 18, right: 14 }}
+            >
+              <ChevronLeft
+                color={colors.textSecondary}
+                size={16}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+          ) : null}
 
           {hasStageResult && !showHistoryLog && latestToolResult ? (
             <VoiceResultStage

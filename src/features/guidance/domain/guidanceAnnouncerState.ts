@@ -33,9 +33,8 @@ export const guidanceAnnouncerTransitions = {
       return { state: current, shouldSpeak: false };
     }
     return {
-      state: { phase: "DEPARTING", announcedJobId: jobId },
-      shouldSpeak: true,
-      speechText: GUIDANCE_SPEECH_TEXTS.START,
+      state: { phase: "NAVIGATING", announcedJobId: jobId },
+      shouldSpeak: false,
     };
   },
 

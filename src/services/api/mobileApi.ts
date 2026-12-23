@@ -232,6 +232,31 @@ export const mobileApi = {
     }));
   },
 
+  async startBookGuidance(payload: {
+    bookId: string;
+    bookItemId?: string;
+    robotId?: string;
+    query?: string;
+  }): Promise<{ jobId: string; workflowId?: string }> {
+    const res = await apiClient.post<WrappedResponse<{ jobId: string; workflowId?: string }>>(
+      "/book-guidance/start",
+      payload,
+    );
+    return unwrap(res);
+  },
+
+  async startFacilityGuidance(payload: {
+    facilityId: string;
+    robotId?: string;
+    query?: string;
+  }): Promise<{ jobId: string; workflowId?: string }> {
+    const res = await apiClient.post<WrappedResponse<{ jobId: string; workflowId?: string }>>(
+      "/facility-guidance/start",
+      payload,
+    );
+    return unwrap(res);
+  },
+
   async createJob(payload: {
     workflowId: string;
     robotId: string;

@@ -15,15 +15,13 @@ describe("Guidance Announcer State Transitions & Machine Contract", () => {
   });
 
   describe("sessionStarted transition", () => {
-    it("transitions to DEPARTING and requests speech when a new jobId is provided", () => {
+    it("transitions directly to NAVIGATING without hardcoded start speech (NOTIFY step 1 speaks instead)", () => {
       const result = guidanceAnnouncerTransitions.sessionStarted("job-101");
       expect(result.state).toEqual({
-        phase: "DEPARTING",
+        phase: "NAVIGATING",
         announcedJobId: "job-101",
       });
-      expect(result.shouldSpeak).toBe(true);
-      expect(result.speechText).toBe(GUIDANCE_SPEECH_TEXTS.START);
-      expect(result.speechText).toBe("Mời bạn đi theo tôi");
+      expect(result.shouldSpeak).toBe(false);
     });
 
     it("does not speak or change state if the same jobId is passed again (Idempotency Guard)", () => {

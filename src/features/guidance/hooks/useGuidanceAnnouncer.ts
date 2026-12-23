@@ -42,6 +42,8 @@ export function useGuidanceAnnouncer({
   const [prevJobId, setPrevJobId] = useState<string | null>(normalizedJobId);
   const announcedStartJobIdRef = useRef<string | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transitionTokenRef = useRef(0);
+  const pendingSpeechRef = useRef<Promise<void>>(Promise.resolve());
 
   // Synchronize state during render when activeJobId prop changes (React 19 pattern)
   if (normalizedJobId !== prevJobId) {
@@ -56,22 +58,31 @@ export function useGuidanceAnnouncer({
   }
 
   const clearTimer = useCallback(() => {
+    transitionTokenRef.current += 1;
     if (transitionTimerRef.current) {
       clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
   }, []);
 
-  const speak = useCallback((text: string) => {
-    try {
-      void speakAnnouncement(text);
-    } catch {
-      // Graceful fallback
-    }
+  const speak = useCallback((text: string): Promise<void> => {
+    const p = (async () => {
+      try {
+        await speakAnnouncement(text);
+      } catch {
+        // Graceful fallback
+      }
+    })();
+    pendingSpeechRef.current = pendingSpeechRef.current.then(
+      () => p,
+      () => p,
+    );
+    return p;
   }, []);
 
   const stopSpeaking = useCallback(() => {
     clearTimer();
+    pendingSpeechRef.current = Promise.resolve();
     try {
       void stopNativeSpeaking();
     } catch {
@@ -79,7 +90,7 @@ export function useGuidanceAnnouncer({
     }
   }, [clearTimer]);
 
-  // Execute Start side-effect (speech) once per job across remounts
+  // Mark job started once across remounts; start TTS now comes from workflow NOTIFY step 1.
   useEffect(() => {
     if (!enabled || !normalizedJobId) {
       if (!normalizedJobId) {
@@ -90,24 +101,9 @@ export function useGuidanceAnnouncer({
 
     if (announcedStartJobIdRef.current !== normalizedJobId) {
       announcedStartJobIdRef.current = normalizedJobId;
-      if (!guidanceAnnouncementRegistry.markStartAnnounced(normalizedJobId)) {
-        return;
-      }
-      speak(GUIDANCE_SPEECH_TEXTS.START);
-
-      transitionTimerRef.current = setTimeout(() => {
-        setState((curr) => guidanceAnnouncerTransitions.departingCompleted(curr));
-        transitionTimerRef.current = null;
-      }, transitionDelayMs);
-
-      return () => {
-        if (transitionTimerRef.current) {
-          clearTimeout(transitionTimerRef.current);
-          transitionTimerRef.current = null;
-        }
-      };
+      guidanceAnnouncementRegistry.markStartAnnounced(normalizedJobId);
     }
-  }, [normalizedJobId, enabled, speak, transitionDelayMs]);
+  }, [normalizedJobId, enabled]);
 
   const announceNotification = useCallback(
     (rawMessage: string, dedupKey?: string | null) => {
@@ -117,9 +113,31 @@ export function useGuidanceAnnouncer({
       if (normalizedJobId && !guidanceAnnouncementRegistry.markNotifySpoken(normalizedJobId, key)) {
         return;
       }
-      speak(message);
+      void speak(message);
     },
     [normalizedJobId, speak],
+  );
+
+  const scheduleAfterSpeech = useCallback(
+    (callback?: () => void) => {
+      if (!callback) return;
+      const token = transitionTokenRef.current;
+      const speechDone = Promise.race([
+        pendingSpeechRef.current,
+        new Promise<void>((resolve) => setTimeout(resolve, 12000)),
+      ]);
+      void speechDone.then(() => {
+        if (transitionTokenRef.current !== token) return;
+        const postDelay = Math.min(transitionDelayMs, 350);
+        transitionTimerRef.current = setTimeout(() => {
+          transitionTimerRef.current = null;
+          if (transitionTokenRef.current === token) {
+            callback();
+          }
+        }, postDelay);
+      });
+    },
+    [transitionDelayMs],
   );
 
   const announceArrival = useCallback(
@@ -134,16 +152,13 @@ export function useGuidanceAnnouncer({
           !alreadySpokeNotify &&
           (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId))
         ) {
-          speak(transition.speechText);
+          void speak(transition.speechText);
         }
         return transition.state;
       });
-      transitionTimerRef.current = setTimeout(() => {
-        transitionTimerRef.current = null;
-        onComplete?.();
-      }, transitionDelayMs);
+      scheduleAfterSpeech(onComplete);
     },
-    [clearTimer, normalizedJobId, speak, transitionDelayMs],
+    [clearTimer, normalizedJobId, scheduleAfterSpeech, speak],
   );
 
   const announceError = useCallback(
@@ -152,16 +167,13 @@ export function useGuidanceAnnouncer({
       setState((current) => {
         const transition = guidanceAnnouncerTransitions.failed(current);
         if (!normalizedJobId || guidanceAnnouncementRegistry.markTerminalAnnounced(normalizedJobId)) {
-          speak(transition.speechText);
+          void speak(transition.speechText);
         }
         return transition.state;
       });
-      transitionTimerRef.current = setTimeout(() => {
-        transitionTimerRef.current = null;
-        onError?.();
-      }, transitionDelayMs);
+      scheduleAfterSpeech(onError);
     },
-    [clearTimer, normalizedJobId, speak, transitionDelayMs],
+    [clearTimer, normalizedJobId, scheduleAfterSpeech, speak],
   );
 
   const reset = useCallback(() => {

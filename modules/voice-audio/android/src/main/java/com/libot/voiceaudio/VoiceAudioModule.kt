@@ -70,8 +70,7 @@ class VoiceAudioModule : Module() {
       promise.resolve(null)
     }
     AsyncFunction("speakAnnouncement") { text: String, promise: Promise ->
-      session.speakAnnouncement(text)
-      promise.resolve(null)
+      session.speakAnnouncement(text, promise)
     }
     AsyncFunction("stopSpeaking") { promise: Promise ->
       session.stopSpeaking()
@@ -139,7 +138,8 @@ private class VoiceAudioSession(
   private var pendingGreetingText: String? = null
   private var greetingUtteranceId: String? = null
   private var promptUtteranceId: String? = null
-  private val pendingAnnouncementTexts = ArrayDeque<String>()
+  private val pendingAnnouncementTexts = ArrayDeque<Pair<String, Promise?>>()
+  private val announcementPromises = HashMap<String, Promise>()
   private var pendingConnect: Promise? = null
   private var connectedUrl: String? = null
   private var connectedDeviceId: String? = null
@@ -351,7 +351,10 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
+      pendingAnnouncementTexts.forEach { (_, p) -> p?.resolve(null) }
       pendingAnnouncementTexts.clear()
+      announcementPromises.values.forEach { it.resolve(null) }
+      announcementPromises.clear()
     }
   }
 
@@ -365,7 +368,10 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
+      pendingAnnouncementTexts.forEach { (_, p) -> p?.resolve(null) }
       pendingAnnouncementTexts.clear()
+      announcementPromises.values.forEach { it.resolve(null) }
+      announcementPromises.clear()
     }
   }
 
@@ -380,37 +386,47 @@ private class VoiceAudioSession(
       pendingGreetingText = null
       greetingUtteranceId = null
       promptUtteranceId = null
+      pendingAnnouncementTexts.forEach { (_, p) -> p?.resolve(null) }
       pendingAnnouncementTexts.clear()
+      announcementPromises.values.forEach { it.resolve(null) }
+      announcementPromises.clear()
       if (!intentionallyClosed && webSocket != null && !userMuted) {
         resumeCapture()
       }
     }
   }
 
-  fun speakAnnouncement(rawText: String) {
+  fun speakAnnouncement(rawText: String, promise: Promise? = null) {
     val text = rawText.trim()
-    if (text.isBlank()) return
+    if (text.isBlank()) {
+      promise?.resolve(null)
+      return
+    }
     mainHandler.post {
       stopCapture()
       if (!textToSpeechReady) {
-        pendingAnnouncementTexts.addLast(text)
+        pendingAnnouncementTexts.addLast(text to promise)
         prepareNativeTts()
         return@post
       }
-      speakAnnouncementText(text)
+      speakAnnouncementText(text, promise)
     }
   }
 
-  private fun speakAnnouncementText(text: String) {
+  private fun speakAnnouncementText(text: String, promise: Promise? = null) {
     val engine = textToSpeech
     if (engine == null || !textToSpeechReady) {
-      pendingAnnouncementTexts.addLast(text)
+      pendingAnnouncementTexts.addLast(text to promise)
       prepareNativeTts()
       return
     }
     stopCapture()
     val utteranceId = "libot-announcement-${++utteranceSequence}"
+    if (promise != null) {
+      announcementPromises[utteranceId] = promise
+    }
     if (engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId) == TextToSpeech.ERROR) {
+      announcementPromises.remove(utteranceId)?.resolve(null)
       if (!intentionallyClosed) emit(mapOf("type" to "error", "code" to "ANDROID_TTS_QUEUE_FAILED", "text" to "Không thể phát thông báo tiếng Việt."))
     }
   }
@@ -839,6 +855,7 @@ private class VoiceAudioSession(
   ) {
     mainHandler.post {
       if (utteranceId.startsWith("libot-announcement-")) {
+        announcementPromises.remove(utteranceId)?.resolve(null)
         return@post
       }
       val removedChat = activeChatUtterances.remove(utteranceId)
@@ -988,7 +1005,8 @@ private class VoiceAudioSession(
       speakGreetingText(text)
     }
     while (pendingAnnouncementTexts.isNotEmpty()) {
-      speakAnnouncementText(pendingAnnouncementTexts.removeFirst())
+      val (text, promise) = pendingAnnouncementTexts.removeFirst()
+      speakAnnouncementText(text, promise)
     }
     drainQueuedTts()
   }

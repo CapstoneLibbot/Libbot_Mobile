@@ -190,43 +190,26 @@ export function GuidanceScreen({
     try {
       const mapId = context?.activeMapId || endpoint.mapId;
       const robotId = context?.robotId || selectedRobotId;
-      const workflowId =
-        effectiveKind === "LOCATION_GUIDANCE"
-          ? context?.facilityGuidanceWorkflowId
-          : context?.bookGuidanceWorkflowId;
-      if (!workflowId || !robotId || !mapId) {
-        throw new Error("Thiếu thông tin quy trình hoặc bản đồ của robot.");
+      if (!robotId || !mapId) {
+        throw new Error("Thiếu thông tin robot hoặc bản đồ hoạt động.");
       }
 
-      const scopeContext: Record<string, unknown> =
+      const started =
         effectiveKind === "LOCATION_GUIDANCE"
-          ? {
-              map_id: mapId,
-              facility_id: facilityId || endpoint.id,
-              endpoint_id: endpoint.id,
-              target: {
-                x: endpoint.positionX,
-                y: endpoint.positionY,
-                theta: endpoint.theta,
-              },
-            }
-          : {
-              map_id: mapId,
-              book_id: bookId,
-              ...(bookItemId ? { book_item_id: bookItemId } : {}),
-            };
-
-      const created = await mobileApi.createJob({
-        workflowId,
-        robotId,
-        mapId,
-        name: initialQuery?.trim() || endpoint.name,
-        scopeContext,
-      });
-      await mobileApi.startJob(created.id);
+          ? await mobileApi.startFacilityGuidance({
+              facilityId: facilityId || endpoint.id,
+              robotId,
+              query: initialQuery?.trim() || endpoint.name,
+            })
+          : await mobileApi.startBookGuidance({
+              bookId: bookId!,
+              ...(bookItemId ? { bookItemId } : {}),
+              robotId,
+              query: initialQuery?.trim() || endpoint.name,
+            });
 
       const next: GuidanceSession = {
-        jobId: created.id,
+        jobId: started.jobId,
         robotId,
         destinationId: endpoint.id,
         destinationName: initialQuery?.trim() || endpoint.name,

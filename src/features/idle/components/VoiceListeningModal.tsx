@@ -943,6 +943,12 @@ function VoiceListeningModalInner({
     }
   }, [latestToolEntry?.id]);
 
+  useEffect(() => {
+    if (hasStageResult && !isExpanded) {
+      handleExpand();
+    }
+  }, [hasStageResult, isExpanded, handleExpand]);
+
   // =========================================================================
   // Compact Viewport (< 600dp, e.g. Phone portrait)
   // Fluid modal with 100% full-width horizontal sliding transition

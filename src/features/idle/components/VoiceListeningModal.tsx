@@ -1245,19 +1245,28 @@ function VoiceListeningModalInner({
   // Medium (600–839dp) and Expanded (>= 840dp) Viewports
   // Fluid modal widening from single panel into two distinct panels (anh1 -> anh2)
   // =========================================================================
+  const isMapStageExpanded = hasStageResult && !showHistoryLog;
+  const targetExpandedWidth = isMapStageExpanded
+    ? Math.max(layout.expandedWidth, Math.min(width - Math.max(insets.left + insets.right, 32), 1120))
+    : layout.expandedWidth;
+  const targetLeftWidth = isMapStageExpanded
+    ? Math.max(240, Math.min(280, Math.round(targetExpandedWidth * 0.28)))
+    : layout.panelWidth;
+  const targetRightWidth = Math.max(layout.panelWidth, targetExpandedWidth - targetLeftWidth - layout.panelGap);
+
   const containerWidth = expandProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [layout.collapsedWidth, layout.expandedWidth],
+    outputRange: [layout.collapsedWidth, targetExpandedWidth],
   });
 
   const leftPanelWidth = expandProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [layout.collapsedWidth, layout.panelWidth],
+    outputRange: [layout.collapsedWidth, targetLeftWidth],
   });
 
   const rightPanelWidth = expandProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, layout.panelWidth],
+    outputRange: [0, targetRightWidth],
   });
 
   const rightPanelOpacity = expandProgress.interpolate({
@@ -1943,15 +1952,14 @@ const styles = StyleSheet.create({
   },
   heroMapBox: {
     flex: 1,
-    minHeight: 180,
-    maxHeight: 250,
+    minHeight: 220,
     width: "100%",
   },
   stageSummaryText: {
     paddingHorizontal: spacing.xs,
   },
   stageListScroll: {
-    maxHeight: 150,
+    maxHeight: 110,
   },
   stageListContent: {
     gap: spacing.xs,

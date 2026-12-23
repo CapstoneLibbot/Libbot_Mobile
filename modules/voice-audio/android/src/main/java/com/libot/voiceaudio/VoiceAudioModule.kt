@@ -556,6 +556,11 @@ private class VoiceAudioSession(
                 "levelNumber" to if (book.has("levelNumber") && !book.isNull("levelNumber")) book.optInt("levelNumber") else null,
                 "guidanceStatus" to if (book.isNull("guidanceStatus")) null else book.optString("guidanceStatus").ifBlank { null },
                 "canGuide" to book.optBoolean("canGuide", false),
+                "mapId" to if (book.isNull("mapId")) null else book.optString("mapId").ifBlank { null },
+                "endpointId" to if (book.isNull("endpointId")) null else book.optString("endpointId").ifBlank { null },
+                "targetX" to if (book.has("targetX") && !book.isNull("targetX")) book.optDouble("targetX") else null,
+                "targetY" to if (book.has("targetY") && !book.isNull("targetY")) book.optDouble("targetY") else null,
+                "targetTheta" to if (book.has("targetTheta") && !book.isNull("targetTheta")) book.optDouble("targetTheta") else null,
               ))
             }
             event["books"] = books
@@ -573,6 +578,10 @@ private class VoiceAudioSession(
                 "floorName" to if (location.isNull("floorName")) null else location.optString("floorName").ifBlank { null },
                 "guidanceStatus" to if (location.isNull("guidanceStatus")) null else location.optString("guidanceStatus").ifBlank { null },
                 "canGuide" to location.optBoolean("canGuide", false),
+                "mapId" to if (location.isNull("mapId")) null else location.optString("mapId").ifBlank { null },
+                "targetX" to if (location.has("targetX") && !location.isNull("targetX")) location.optDouble("targetX") else null,
+                "targetY" to if (location.has("targetY") && !location.isNull("targetY")) location.optDouble("targetY") else null,
+                "targetTheta" to if (location.has("targetTheta") && !location.isNull("targetTheta")) location.optDouble("targetTheta") else null,
               ))
             }
             event["locations"] = locations

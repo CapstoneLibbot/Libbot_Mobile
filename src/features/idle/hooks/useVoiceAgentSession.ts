@@ -546,7 +546,8 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
           "Bản APK này chưa có native voice-audio module. Hãy dùng development/EAS build, không dùng Expo Go.",
         );
       }
-      // Show and speak local greeting immediately while WebSocket handshake & WakeWord mic release run in parallel.
+      // Show greeting immediately, then await WS connect & WakeWord mic release before speaking
+      // so connect()'s internal disconnect()/releaseAudio() cannot cancel the greeting TTS.
       setAssistantText(greeting);
       setConversation([
         {
@@ -558,11 +559,12 @@ export function useVoiceAgentSession(options: UseVoiceAgentSessionOptions = {}) 
       setStatus("speaking");
       armSpeakingTimeout();
       const connectPromise = connect({ preserveSpeakingStatus: true });
-      void VoiceAudio.speakGreeting(greeting);
       await Promise.all([
         connectPromise,
         waitForMicReleaseRef.current ? waitForMicReleaseRef.current() : Promise.resolve(),
       ]);
+      if (!wantsSessionRef.current) return;
+      void VoiceAudio.speakGreeting(greeting);
     } catch (cause) {
       if (!wantsSessionRef.current) return;
       clearSpeakingTimer();

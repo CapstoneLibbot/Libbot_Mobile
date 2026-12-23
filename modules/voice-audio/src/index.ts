@@ -51,6 +51,11 @@ export interface VoiceBookResult {
   levelNumber?: number | null;
   guidanceStatus?: string | null;
   canGuide: boolean;
+  mapId?: string | null;
+  endpointId?: string | null;
+  targetX?: number | null;
+  targetY?: number | null;
+  targetTheta?: number | null;
 }
 
 export interface VoiceLocationResult {
@@ -59,6 +64,10 @@ export interface VoiceLocationResult {
   floorName?: string | null;
   guidanceStatus?: string | null;
   canGuide: boolean;
+  mapId?: string | null;
+  targetX?: number | null;
+  targetY?: number | null;
+  targetTheta?: number | null;
 }
 
 export interface VoiceAudioNativeModule {

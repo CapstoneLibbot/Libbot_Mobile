@@ -26,6 +26,9 @@ import { useResponsiveLayout } from "@/shared/layout";
 import { colors, radius, shadows, spacing } from "@/shared/theme";
 import { AppButton, AppText } from "@/shared/ui";
 import { IDLE_MENU_CONFIG } from "../constants/idleMenuConfig";
+import { LibraryMap2D } from "@/features/guidance/components/LibraryMap2D";
+import { useRobotMapOverlays } from "@/features/guidance/hooks/useRobotMapOverlays";
+import { useRobotRuntimeTelemetry } from "@/features/guidance/hooks/useRobotRuntimeTelemetry";
 import {
   type VoiceConversationEntry,
   type VoiceGuidanceStart,
@@ -55,6 +58,8 @@ export interface VoiceListeningModalProps {
   onClose: () => void;
   onSelectBook: (bookId: string) => void;
   onSelectLocation: (endpointId: string) => void;
+  onGuideBook?: (bookId: string, title?: string) => void;
+  onGuideLocation?: (endpointId: string, name?: string) => void;
   onGuidanceStarted: (guidance: VoiceGuidanceStart) => void;
 }
 
@@ -110,19 +115,80 @@ function WaveformBars({
   );
 }
 
+function VoiceResultMiniMap({
+  mapId,
+  endpointId,
+  targetX,
+  targetY,
+  targetTheta,
+  label,
+}: {
+  mapId: string;
+  endpointId?: string | null;
+  targetX: number;
+  targetY: number;
+  targetTheta?: number | null;
+  label: string;
+}): React.ReactElement | null {
+  const { runtime } = useRobotRuntimeTelemetry();
+  const activeMapId = runtime?.telemetry?.activeMapId ?? mapId;
+  const { mapMetadata, mapEndpoints, mapZones } = useRobotMapOverlays(
+    endpointId ?? undefined,
+    mapId,
+    { runtimeActiveMapId: activeMapId },
+  );
+
+  if (!mapMetadata) return null;
+
+  return (
+    <View style={styles.miniMapBox}>
+      <LibraryMap2D
+        robot={runtime?.telemetry?.pose ?? null}
+        robotConnected={Boolean(runtime?.connected && !runtime.stale)}
+        destination={{ x: targetX, y: targetY, yaw: targetTheta ?? 0 }}
+        destinationLabel={label}
+        mapEndpoints={mapEndpoints}
+        mapZones={mapZones}
+        selectedEndpointId={endpointId ?? undefined}
+        mapMetadata={mapMetadata}
+        fillContainer
+        showMapTag={false}
+        showScaleBar={false}
+      />
+    </View>
+  );
+}
+
 function ToolResultCards({
   result,
   onSelectBook,
   onSelectLocation,
+  onGuideBook,
+  onGuideLocation,
 }: {
   result: VoiceToolResult;
   onSelectBook: (bookId: string) => void;
   onSelectLocation: (endpointId: string) => void;
+  onGuideBook?: (bookId: string, title?: string) => void;
+  onGuideLocation?: (endpointId: string, name?: string) => void;
 }): React.ReactElement | null {
   if (result.kind === "books") {
     if (result.books.length === 0) return null;
+    const primary = result.books.find(
+      (b) => b.mapId && typeof b.targetX === "number" && typeof b.targetY === "number",
+    );
     return (
       <View style={styles.resultList}>
+        {primary && primary.mapId && typeof primary.targetX === "number" && typeof primary.targetY === "number" ? (
+          <VoiceResultMiniMap
+            mapId={primary.mapId}
+            endpointId={primary.endpointId}
+            targetX={primary.targetX}
+            targetY={primary.targetY}
+            targetTheta={primary.targetTheta}
+            label={primary.shelfName ?? primary.title}
+          />
+        ) : null}
         <AppText variant="caption" color={colors.subtext}>
           {result.totalMatches} kết quả phù hợp
         </AppText>
@@ -178,12 +244,23 @@ function ToolResultCards({
                 </AppText>
               </View>
             </Pressable>
-            <AppButton
-              title="Chi tiết"
-              size="md"
-              onPress={() => onSelectBook(book.bookId)}
-              style={styles.detailButton}
-            />
+            <View style={styles.resultActions}>
+              {book.canGuide && onGuideBook ? (
+                <AppButton
+                  title="Dẫn đến"
+                  size="md"
+                  onPress={() => onGuideBook(book.bookId, book.title)}
+                  style={styles.detailButton}
+                />
+              ) : null}
+              <AppButton
+                title="Chi tiết"
+                variant={book.canGuide && onGuideBook ? "outline" : "primary"}
+                size="md"
+                onPress={() => onSelectBook(book.bookId)}
+                style={styles.detailButton}
+              />
+            </View>
           </View>
         ))}
       </View>
@@ -192,8 +269,21 @@ function ToolResultCards({
 
   if (result.kind === "locations") {
     if (result.locations.length === 0) return null;
+    const primary = result.locations.find(
+      (l) => l.mapId && typeof l.targetX === "number" && typeof l.targetY === "number",
+    );
     return (
       <View style={styles.resultList}>
+        {primary && primary.mapId && typeof primary.targetX === "number" && typeof primary.targetY === "number" ? (
+          <VoiceResultMiniMap
+            mapId={primary.mapId}
+            endpointId={primary.endpointId}
+            targetX={primary.targetX}
+            targetY={primary.targetY}
+            targetTheta={primary.targetTheta}
+            label={primary.name}
+          />
+        ) : null}
         <AppText variant="caption" color={colors.subtext}>
           {result.totalMatches} địa điểm phù hợp
         </AppText>
@@ -231,7 +321,23 @@ function ToolResultCards({
                 </AppText>
               </View>
             </Pressable>
-            <AppButton title="Chi tiết" size="md" onPress={() => onSelectLocation(location.endpointId)} style={styles.detailButton} />
+            <View style={styles.resultActions}>
+              {location.canGuide && onGuideLocation ? (
+                <AppButton
+                  title="Dẫn đến"
+                  size="md"
+                  onPress={() => onGuideLocation(location.endpointId, location.name)}
+                  style={styles.detailButton}
+                />
+              ) : null}
+              <AppButton
+                title="Chi tiết"
+                variant={location.canGuide && onGuideLocation ? "outline" : "primary"}
+                size="md"
+                onPress={() => onSelectLocation(location.endpointId)}
+                style={styles.detailButton}
+              />
+            </View>
           </View>
         ))}
       </View>
@@ -245,10 +351,14 @@ function ConversationMessageEntry({
   entry,
   onSelectBook,
   onSelectLocation,
+  onGuideBook,
+  onGuideLocation,
 }: {
   entry: VoiceConversationEntry;
   onSelectBook: (bookId: string) => void;
   onSelectLocation: (endpointId: string) => void;
+  onGuideBook?: (bookId: string, title?: string) => void;
+  onGuideLocation?: (endpointId: string, name?: string) => void;
 }): React.ReactElement {
   const isUser = entry.speaker === "user";
   return (
@@ -285,6 +395,8 @@ function ConversationMessageEntry({
             result={entry.toolResult}
             onSelectBook={onSelectBook}
             onSelectLocation={onSelectLocation}
+            onGuideBook={onGuideBook}
+            onGuideLocation={onGuideLocation}
           />
         ) : null}
       </View>
@@ -296,6 +408,8 @@ function VoiceListeningModalInner({
   onClose,
   onSelectBook,
   onSelectLocation,
+  onGuideBook,
+  onGuideLocation,
   onGuidanceStarted,
   waitForMicRelease,
   activation = "manual",
@@ -809,6 +923,8 @@ function VoiceListeningModalInner({
                     entry={entry}
                     onSelectBook={handleSelectBook}
                     onSelectLocation={handleSelectLocation}
+                    onGuideBook={onGuideBook}
+                    onGuideLocation={onGuideLocation}
                   />
                 ))}
               </ScrollView>
@@ -1122,6 +1238,8 @@ function VoiceListeningModalInner({
                 entry={entry}
                 onSelectBook={handleSelectBook}
                 onSelectLocation={handleSelectLocation}
+                onGuideBook={onGuideBook}
+                onGuideLocation={onGuideLocation}
               />
             ))}
           </ScrollView>
@@ -1138,6 +1256,8 @@ export function VoiceListeningModal({
   onClose,
   onSelectBook,
   onSelectLocation,
+  onGuideBook,
+  onGuideLocation,
   onGuidanceStarted,
 }: VoiceListeningModalProps): React.ReactElement | null {
   if (!visible) return null;
@@ -1149,6 +1269,8 @@ export function VoiceListeningModal({
       onClose={onClose}
       onSelectBook={onSelectBook}
       onSelectLocation={onSelectLocation}
+      onGuideBook={onGuideBook}
+      onGuideLocation={onGuideLocation}
       onGuidanceStarted={onGuidanceStarted}
     />
   );
@@ -1475,6 +1597,20 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     gap: spacing.xs,
     width: "100%",
+  },
+  miniMapBox: {
+    height: 180,
+    width: "100%",
+    borderRadius: radius.md,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+  },
+  resultActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
   },
   resultCard: {
     flexDirection: "row",

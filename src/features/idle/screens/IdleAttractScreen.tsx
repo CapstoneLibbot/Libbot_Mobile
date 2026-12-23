@@ -10,6 +10,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { useMobileStore } from "@/core/state";
+import { mobileApi } from "@/services/api/mobileApi";
 import { useGlobalRobotUI } from "@/features/guidance/hooks/useGlobalRobotActivity";
 import { AdminPinModal } from "@/features/settings";
 import type { VoiceGuidanceStart } from "../hooks/useVoiceAgentSession";
@@ -171,6 +172,48 @@ export function IdleAttractScreen({
     [onGuidanceStarted],
   );
 
+  const handleGuideBook = useCallback(
+    async (bookId: string, title?: string) => {
+      try {
+        const res = await mobileApi.startBookGuidance({ bookId });
+        if (res.jobId) {
+          handleGuidanceStarted({
+            jobId: res.jobId,
+            guidanceKind: "BOOK_GUIDANCE",
+            startStatus: "ACCEPTED",
+            destinationId: bookId,
+            destinationName: title ?? "Sách cần tìm",
+            robotId: "",
+          });
+        }
+      } catch {
+        handleSelectBook(bookId);
+      }
+    },
+    [handleGuidanceStarted, handleSelectBook],
+  );
+
+  const handleGuideLocation = useCallback(
+    async (endpointId: string, name?: string) => {
+      try {
+        const res = await mobileApi.startFacilityGuidance({ facilityId: endpointId });
+        if (res.jobId) {
+          handleGuidanceStarted({
+            jobId: res.jobId,
+            guidanceKind: "LOCATION_GUIDANCE",
+            startStatus: "ACCEPTED",
+            destinationId: endpointId,
+            destinationName: name ?? "Khu vực cần tìm",
+            robotId: "",
+          });
+        }
+      } catch {
+        handleSelectLocation(endpointId);
+      }
+    },
+    [handleGuidanceStarted, handleSelectLocation],
+  );
+
   const voiceFabBottom = Math.max(insets.bottom, spacing.md);
   const voiceFabRight = Math.max(insets.right, spacing.lg);
 
@@ -242,6 +285,8 @@ export function IdleAttractScreen({
         onClose={voice.closeVoice}
         onSelectBook={handleSelectBook}
         onSelectLocation={handleSelectLocation}
+        onGuideBook={handleGuideBook}
+        onGuideLocation={handleGuideLocation}
         onGuidanceStarted={handleGuidanceStarted}
       />
 

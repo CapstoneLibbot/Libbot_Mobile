@@ -122,6 +122,33 @@ function extractNotifySpeech(
   return { key, message };
 }
 
+    const announceCompletedNotifyFromSteps = (
+      steps?: Array<{
+        id?: string;
+        sequence: number;
+        type?: string;
+        stepType?: string;
+        status: string;
+        input?: { channel?: string; content?: string; message?: string } | null;
+      }>,
+      onlyArrival = false,
+    ) => {
+      if (!Array.isArray(steps)) return;
+      for (const step of steps) {
+        const sType = (step.stepType ?? step.type ?? "").trim().toUpperCase();
+        const sStatus = (step.status ?? "").trim().toUpperCase();
+        if (sType !== "NOTIFY") continue;
+        if (sStatus !== "RUNNING" && sStatus !== "COMPLETED") continue;
+        if (onlyArrival && step.sequence <= 1) continue;
+        const ch = (step.input?.channel ?? "").trim().toUpperCase();
+        if (ch === "LOG") continue;
+        const text = (step.input?.content ?? step.input?.message ?? "").trim();
+        if (!text) continue;
+        const key = step.id?.trim() || `step-${step.sequence}:${text}`;
+        announcerRef.current.announceNotification(text, key);
+      }
+    };
+
     const handleState = (state: BookGuidanceExecution) => {
       if (!mounted) return;
       latestExecutionRef.current = state;
@@ -138,9 +165,17 @@ function extractNotifySpeech(
         if (feedbackNavigated.current) return;
         feedbackNavigated.current = true;
         setSession({ ...activeSession, terminalStatus: "COMPLETED" });
-        announcerRef.current.announceArrival(() => {
-          onGoToFeedbackRef.current(activeSession.jobId);
-        });
+        void mobileApi
+          .getJobProgress(activeSession.jobId)
+          .then((progress) => {
+            announceCompletedNotifyFromSteps(progress.steps, true);
+          })
+          .catch(() => {})
+          .finally(() => {
+            announcerRef.current.announceArrival(() => {
+              onGoToFeedbackRef.current(activeSession.jobId);
+            });
+          });
       } else if (normalized === "failed" || normalized === "cancelled") {
         if (feedbackNavigated.current) return;
         feedbackNavigated.current = true;
@@ -180,6 +215,7 @@ function extractNotifySpeech(
       .getJobProgress(activeSession.jobId)
       .then((progress) => {
         if (!mounted) return;
+        announceCompletedNotifyFromSteps(progress.steps, false);
         handleState({
           status: progress.status,
           currentStep: progress.currentStep != null ? String(progress.currentStep) : null,

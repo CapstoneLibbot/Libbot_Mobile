@@ -94,10 +94,13 @@ export interface JobProgressData {
   currentStepType?: string | null;
   error?: string | null;
   steps?: Array<{
+    id?: string;
     sequence: number;
     name: string;
-    type: string;
+    type?: string;
+    stepType?: string;
     status: string;
+    input?: { channel?: string; content?: string; message?: string } | null;
     error?: string | null;
   }>;
 }

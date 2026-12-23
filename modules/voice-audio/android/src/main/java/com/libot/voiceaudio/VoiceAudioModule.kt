@@ -1067,8 +1067,19 @@ private class VoiceAudioSession(
     mainHandler.removeCallbacks(retryCaptureRunnable)
     stopCapture(destroyRecognizer = true)
     mainHandler.post {
-      textToSpeech?.stop()
-      clearPendingTtsState()
+      val isSpeakingAnnouncement = activeTtsUtteranceId?.startsWith("libot-announcement-") == true
+      if (!isSpeakingAnnouncement) {
+        textToSpeech?.stop()
+      }
+      queuedTtsText.clear()
+      activeChatUtterances.clear()
+      if (!isSpeakingAnnouncement) {
+        activeTtsUtteranceId = null
+      }
+      serverTtsStopped = false
+      pendingGreetingText = null
+      greetingUtteranceId = null
+      promptUtteranceId = null
       onReleased?.invoke()
     }
   }
